@@ -100,8 +100,8 @@ select cron.schedule('annis-divulgacao-d3', '0 13 13 11 *',
   $$select avisos.disparar_workflow('divulgacao.yml', '{"qual": "d3"}')$$);
 select cron.schedule('annis-divulgacao-d4', '0 22 26 11 *',
   $$select avisos.disparar_workflow('divulgacao.yml', '{"qual": "d4"}')$$);
--- d5, últimas horas: dom 29/11 19h (Pedro, 29/11). Só sai com o texto aprovado.
-select cron.schedule('annis-divulgacao-d5', '0 22 29 11 *',
+-- d5, últimas horas: dom 29/11 18h (Pedro, 29/11). Só sai com o texto aprovado.
+select cron.schedule('annis-divulgacao-d5', '0 21 29 11 *',
   $$select avisos.disparar_workflow('divulgacao.yml', '{"qual": "d5"}')$$);
 
 notify pgrst, 'reload schema';

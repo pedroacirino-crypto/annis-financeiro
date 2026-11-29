@@ -474,7 +474,7 @@ divulgacao:
     # Últimas horas (Pedro, 29/11): os 10% em todo o site acabam hoje às 23h59
     # (annis-bf-reverter); sale até 45% e cashback vão até segunda, 30/11, às 23h59.
     # Mesmo formato do d4. Não vai para quem comprou depois do d4.
-    aprovado: false
+    aprovado: true  # Pedro, 29/11, "Aprovado, manda às 18h"
     sem_banner: true
     pecas_novas: true
     sem_regulamento: true
