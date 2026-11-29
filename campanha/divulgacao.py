@@ -499,6 +499,10 @@ def enviar(qual: str, simular: bool = False) -> None:
     fila_ = fila(qual)
     print(f"{qual}: {len(fila_)} na fila, {len(itens)} peças")
     contagem, erros, copia_feita = Counter(), [], set()
+    # Andamento no Telegram: começo, cada 10% e o fim (Pedro, 29/11).
+    total, proximo = len(fila_), 10
+    if not simular and total:
+        _telegram(f"E-mail {qual} do Novembro Annis começou a sair para {total} pessoas.")
     for p, versao in fila_:
         m = montar(versao, p["nome"], itens)
         if simular:
@@ -520,6 +524,10 @@ def enviar(qual: str, simular: bool = False) -> None:
                 con.execute(text("insert into avisos.enviados (id, tipo) values (:i, :t) on conflict do nothing"),
                             {"i": f"div:{qual}:{p['email']}", "t": f"divulgação {versao}"})
             contagem[(versao, p["grupo"])] += 1
+            feito = sum(contagem.values()) * 100 // total
+            if feito >= proximo and feito < 100:
+                _telegram(f"E-mail {qual}: {feito // 10 * 10}% enviado ({sum(contagem.values())} de {total}).")
+                proximo = feito // 10 * 10 + 10
         except Exception as e:
             erros.append(f"{type(e).__name__}: {e}"[:160])
             if len(erros) >= 5:
