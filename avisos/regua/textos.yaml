@@ -485,7 +485,7 @@ divulgacao:
       img: "https://annis.store/cdn/shop/files/628A2512.png?width=1200&height=1400&crop=bottom&format=pjpg"
       link: "https://annis.store/collections/shop"
       alt: "Coletes e calças Trama Vinho e Marrom"
-    assunto: "Últimas horas: os 10% em todo o site acabam hoje"
+    assunto: "Últimas horas: os 10% em todo o site +10% de cashback acabam hoje"
     previa: "Só até 23h59 de hoje. E a sale com até 45% off vai até amanhã."
     faixa: "Novembro Annis · últimas horas"
     hero_titulo: "Novembro Annis"
@@ -493,7 +493,7 @@ divulgacao:
     eyebrow: "Últimas horas"
     titulo: "Termina hoje, às 23h59"
     texto:
-      - "Oi{virgula_nome}. Os 10% em todo o site, exceto acessórios, acabam hoje às 23h59. Depois disso, os preços voltam ao normal. As peças da sale seguem com até 45% off até amanhã, 30/11."
+      - "Oi{virgula_nome}. Os 10% em todo o site* acabam hoje às 23h59. Depois disso, os preços voltam ao normal. As peças da sale seguem com até 45% off até amanhã, 30/11."
       - "Aproveite: em toda compra ainda volta mais 10% em cashback, para usar até 31/01."
     # Pedro, 27/11: "10% em todo o site* exceto acessórios e até 45% off nas peças da sale mais 10% de cashback".
     oferta:
