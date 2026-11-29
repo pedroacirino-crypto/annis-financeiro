@@ -470,3 +470,43 @@ divulgacao:
       - "10% em todo o site, exceto acessórios e peças da sale, até domingo, 29/11, às 23h59. O desconto já aparece no preço."
       - "Peças da sale com até 45% off, enquanto durar o estoque."
       - "10% de volta em cashback em todas as compras no site até 30/11. O código chega por e-mail depois do pedido e vale até 31/01 em peças fora da sale."
+  d5:
+    # Últimas horas (Pedro, 29/11): os 10% em todo o site acabam hoje às 23h59
+    # (annis-bf-reverter); sale até 45% e cashback vão até segunda, 30/11, às 23h59.
+    # Mesmo formato do d4. Não vai para quem comprou depois do d4.
+    aprovado: false
+    sem_banner: true
+    pecas_novas: true
+    sem_regulamento: true
+    link_colecao: "https://annis.store/collections/shop"
+    link_sale: "https://annis.store/collections/novembro-annis"
+    # Foto 628A2512 (Pedro, 27/11), cortada por baixo para tirar o vão acima das cabeças.
+    abertura:
+      img: "https://annis.store/cdn/shop/files/628A2512.png?width=1200&height=1400&crop=bottom&format=pjpg"
+      link: "https://annis.store/collections/shop"
+      alt: "Coletes e calças Trama Vinho e Marrom"
+    assunto: "Últimas horas: os 10% em todo o site acabam hoje"
+    previa: "Só até 23h59 de hoje. E a sale com até 45% off vai até amanhã."
+    faixa: "Novembro Annis · últimas horas"
+    hero_titulo: "Novembro Annis"
+    hero_sub: "Até 45% off, até domingo"
+    eyebrow: "Últimas horas"
+    titulo: "Termina hoje, às 23h59"
+    texto:
+      - "Oi{virgula_nome}. Os 10% em todo o site, exceto acessórios, acabam hoje às 23h59. Depois disso, os preços voltam ao normal. As peças da sale seguem com até 45% off até amanhã, 30/11."
+      - "Aproveite: em toda compra ainda volta mais 10% em cashback, para usar até 31/01."
+    # Pedro, 27/11: "10% em todo o site* exceto acessórios e até 45% off nas peças da sale mais 10% de cashback".
+    oferta:
+      - ["Todo o site*", "10% off", "só até hoje, 23h59"]
+      - ["Sale", "até 45%", "off até amanhã, 30/11"]
+      - ["Cashback", "+10%", "de volta em toda compra"]
+    nota_oferta: "*Exceto acessórios."
+    rotulo_novas: "Peças novas com 10% off"
+    rotulo_sale: "Os maiores descontos"
+    botao_topo: "Ver as peças"
+    botao_novas: "Ver as peças novas"
+    botao: "Ver todas as peças da sale"
+    como:
+      - "10% em todo o site, exceto acessórios e peças da sale, até hoje, 29/11, às 23h59. O desconto já aparece no preço."
+      - "Peças da sale com até 45% off até amanhã, 30/11, às 23h59, enquanto durar o estoque."
+      - "10% de volta em cashback em todas as compras no site até 30/11. O código chega por e-mail depois do pedido e vale até 31/01 em peças fora da sale."

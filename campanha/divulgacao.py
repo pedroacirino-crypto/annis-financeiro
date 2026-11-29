@@ -62,7 +62,10 @@ JANELA = {
     "d2": (datetime(2026, 11, 3, 0, 0, tzinfo=BRT), datetime(2026, 11, 7, 0, 0, tzinfo=BRT)),
     "d3": (datetime(2026, 11, 9, 0, 0, tzinfo=BRT), datetime(2026, 11, 21, 0, 0, tzinfo=BRT)),
     "d4": (datetime(2026, 11, 24, 0, 0, tzinfo=BRT), datetime(2026, 12, 1, 0, 0, tzinfo=BRT)),
+    "d5": (datetime(2026, 11, 29, 0, 0, tzinfo=BRT), datetime(2026, 11, 30, 0, 0, tzinfo=BRT)),
 }
+# Últimas horas (d5, 29/11): quem comprou depois do d4 não recebe de novo.
+D4_SAIU = datetime(2026, 11, 27, 13, 59, tzinfo=BRT)
 # Os que mostram os tamanhos que restam de cada peça.
 COM_TAMANHOS = ("d2a", "d2b")
 
@@ -126,11 +129,11 @@ def sairam_por_email() -> list:
     return novos
 
 
-def compraram() -> set:
-    """E-mails com pedido no site desde 01/11 (cancelado não conta)."""
+def compraram(desde: datetime = INICIO) -> set:
+    """E-mails com pedido no site desde 01/11, ou desde `desde` (cancelado não conta)."""
     q = """query($c:String,$q:String!){orders(first:100, after:$c, query:$q){pageInfo{hasNextPage endCursor}
       nodes{email cancelledAt test customer{defaultEmailAddress{emailAddress}}}}}"""
-    filtro = f"created_at:>='{INICIO.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}'"
+    filtro = f"created_at:>='{desde.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}'"
     saida, c = set(), None
     while True:
         d = _g(q, {"c": c, "q": filtro})["orders"]
@@ -161,7 +164,7 @@ def _sinais(qual: str) -> tuple:
 def fila(qual: str) -> list:
     """[(pessoa, versão)] para o e-mail `qual` (d2 se divide em d2a e d2b)."""
     pessoas = lista()
-    comprou = compraram()
+    comprou = compraram(D4_SAIU) if qual == "d5" else compraram()
     with nuvem._conectar().connect() as con:
         ja = {r[0] for r in con.execute(text("select id from avisos.enviados where id like 'div:%'"))}
     saida = []
@@ -169,7 +172,7 @@ def fila(qual: str) -> list:
         receberam, abriram, clicaram = _sinais("d1")
     for p in pessoas:
         e = p["email"]
-        # O d4 (10% nas coleções novas, 27 a 29/11) vai também para quem já comprou.
+        # O d4 (fim de semana, 27/11) vai também para quem já comprou; o d5 só pula quem comprou depois do d4.
         if e in comprou and qual != "d4":
             continue
         if qual == "d2":

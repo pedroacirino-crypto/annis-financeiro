@@ -253,7 +253,8 @@ def cashback(pedidos: list) -> dict:
 
 
 NOMES_EMAIL = {"d1": "1 · Começou (01/11)", "d2a": "2a · Lembrete, não abriu (04/11)",
-               "d2b": "2b · Lembrete, abriu sem clicar (04/11)", "d3": "3 · Lançamento", "d4": "4 · Últimos dias (26/11)"}
+               "d2b": "2b · Lembrete, abriu sem clicar (04/11)", "d3": "3 · Lançamento", "d4": "4 · Fim de semana, até 45% (27/11)",
+               "d5": "5 · Últimas horas (29/11)"}
 
 
 def emails(pedidos: list) -> list:
