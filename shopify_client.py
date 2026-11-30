@@ -306,7 +306,7 @@ TAG_LINK = "link-stone"
 
 _MUT_RASCUNHO = """
 mutation($d: DraftOrderInput!) {
-  draftOrderCreate(input: $d) { draftOrder { id name } userErrors { field message } }
+  draftOrderCreate(input: $d) { draftOrder { id name totalPriceSet { shopMoney { amount } } } userErrors { field message } }
 }
 """
 

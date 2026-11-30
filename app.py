@@ -3981,9 +3981,9 @@ if "Venda por link" in abas:
                         for v in _vars}
             _id_por_rot = {r: i for i, r in _rot_var.items()}
             _itens_ini = pd.DataFrame(
-                [{"Peça": _rot_var.get(i["id"]), "Qtd": i["qtd"]} for i in st.session_state.get("vl_itens", [])
-                 if i["id"] in _rot_var],
-                columns=["Peça", "Qtd"]).astype({"Peça": "object", "Qtd": "Int64"})
+                [{"Peça": _rot_var.get(i["id"]), "Qtd": i["qtd"], "Valor": None}
+                 for i in st.session_state.get("vl_itens", []) if i["id"] in _rot_var],
+                columns=["Peça", "Qtd", "Valor"]).astype({"Peça": "object", "Qtd": "Int64", "Valor": "float64"})
 
             st.caption("Confira o endereço: no carrinho ele às vezes vem com rua, número e complemento misturados.")
             with st.form("vl_form", clear_on_submit=False):
@@ -4004,7 +4004,9 @@ if "Venda por link" in abas:
                 c3.text_input("Cidade", key="vl_cidade")
                 c4.text_input("UF", key="vl_uf", max_chars=2)
                 st.markdown("**Peças**")
-                st.caption("Clique na linha vazia da tabela para pôr uma peça; para tirar, marque a linha e apague.")
+                st.caption("Clique na linha vazia da tabela para pôr uma peça; para tirar, marque a linha e apague. "
+                           "Valor cobrado é o preço de uma peça, já com desconto; em branco vale o preço do site. "
+                           "É ele que vai para a nota.")
                 _itens = st.data_editor(
                     _itens_ini, num_rows="dynamic", use_container_width=True, hide_index=True,
                     key=f"vl_editor_{st.session_state.get('vl_carrinho') or 'mao'}",
@@ -4012,6 +4014,8 @@ if "Venda por link" in abas:
                         "Peça": st.column_config.SelectboxColumn("Peça (clique para escolher)", options=list(_id_por_rot),
                                                                  width="large"),
                         "Qtd": st.column_config.NumberColumn("Qtd", min_value=1, max_value=10, step=1, default=1),
+                        "Valor": st.column_config.NumberColumn("Valor cobrado por peça (R$)", min_value=0.0,
+                                                               step=0.01, format="%.2f"),
                     })
                 c1, c2 = st.columns(2)
                 _frete = c1.radio("Frete", ["Sedex", "PAC"], horizontal=True, key="vl_frete")
@@ -4041,7 +4045,9 @@ if "Venda por link" in abas:
                         "endereco": {"rua": g["rua"], "numero": g["numero"], "complemento": g["complemento"],
                                      "bairro": g["bairro"], "cidade": g["cidade"], "uf": g["uf"].upper(),
                                      "cep": g["cep"]},
-                        "itens": [{"variant_id": _id_por_rot[r["Peça"]], "quantidade": int(r.get("Qtd") or 1)}
+                        # Valor em branco: a Shopify usa o preço do site.
+                        "itens": [{"variant_id": _id_por_rot[r["Peça"]], "quantidade": int(r.get("Qtd") or 1),
+                                   "preco": (round(float(r["Valor"]), 2) if pd.notna(r.get("Valor")) else None)}
                                   for r in linhas],
                         "frete": _frete, "valor_frete": _valor_frete,
                         "quando": date.today().strftime("%d/%m/%Y"),
@@ -4049,7 +4055,9 @@ if "Venda por link" in abas:
                     try:
                         r = shopify_client.criar_rascunho_link(venda)
                         _vl_rascunhos.limpar()
-                        st.success(f"Pedido {r.get('name') or ''} lançado, aguardando pagamento. "
+                        _tot = float(((r.get("totalPriceSet") or {}).get("shopMoney") or {}).get("amount") or 0)
+                        st.success(f"Pedido {r.get('name') or ''} lançado, aguardando pagamento, "
+                                   f"total {fmt_brl(round(_tot * 100))} com frete: confira com o valor do link. "
                                    "Quando o link passar, marque como pago aqui embaixo.")
                     except Exception as e:
                         st.error(f"A Shopify recusou: {str(e)[:300]}")
