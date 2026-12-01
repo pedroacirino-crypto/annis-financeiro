@@ -25,7 +25,7 @@ concurrency:
 jobs:
   pdf:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25  # a espera da etiqueta dos Correios vai até 10 min
     steps:
       - uses: actions/checkout@v4
 

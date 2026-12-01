@@ -82,14 +82,14 @@ def etiquetas_juntas(ids: list, destino: str) -> None:
         "idsPrePostagem": ids, "numeroCartaoPostagem": os.environ["CORREIOS_CARTAO"],
         "tipoRotulo": "P", "formatoRotulo": "ET", "imprimeRemetente": "S", "layoutImpressao": "PADRAO",
     })["idRecibo"]
-    for _ in range(36):
+    for _ in range(120):  # até 10 minutos; em 01/12/2026 os Correios passaram de 3 (Pedro pediu 10)
         time.sleep(5)
         r = etiqueta._correios("GET", f"/v1/prepostagens/rotulo/download/assincrono/{recibo}")
         if r.get("dados"):
             with open(destino, "wb") as f:
                 f.write(base64.b64decode(r["dados"]))
             return
-    raise RuntimeError(f"Correios: rótulo do recibo {recibo} não ficou pronto em 3 minutos")
+    raise RuntimeError(f"Correios: rótulo do recibo {recibo} não ficou pronto em 10 minutos")
 
 
 def status_de_hoje(dia: dt.date) -> str:
