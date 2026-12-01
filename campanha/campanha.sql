@@ -71,3 +71,9 @@ alter table campanha.cashback add column if not exists descontar numeric;
 -- em campanha.bf_precos. Volta às 23h59 de 29/11 (02h59 UTC de 30/11).
 select cron.schedule('annis-bf-reverter', '59 2 30 11 *',
   $$select avisos.disparar_workflow('black-friday.yml', '{"acao": "reverter"}')$$);
+
+-- 30/11/2026: o reverter das 23h59 foi desligado (a sale continua como Sale, campanha/virada_sale.py).
+-- À meia-noite de 01/12 só sai a linha do cashback da faixa.
+select cron.unschedule('annis-campanha-reverter');
+select cron.schedule('annis-fim-cashback', '0 3 1 12 *',
+  $$select avisos.disparar_workflow('campanha.yml', '{"acao": "fim-cashback"}')$$);

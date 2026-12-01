@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       acao:
-        description: "aplicar, reverter, status ou conferir (só mostra o checklist, sem mandar)"
+        description: "aplicar, reverter, fim-cashback, status ou conferir (só mostra o checklist, sem mandar)"
         required: true
         default: "status"
       forcar:
@@ -44,6 +44,7 @@ jobs:
           if [ "$FORCAR" != "sim" ]; then
             if [ "$ACAO" = "aplicar" ] && [ "$hoje" != "2026-11-01" ] && [ "$hoje" != "2026-10-31" ]; then echo "fora da data ($hoje)"; exit 1; fi
             if [ "$ACAO" = "reverter" ] && [ "$hoje" != "2026-11-30" ] && [ "$hoje" != "2026-12-01" ]; then echo "fora da data ($hoje)"; exit 1; fi
+            if [ "$ACAO" = "fim-cashback" ] && [ "$hoje" != "2026-11-30" ] && [ "$hoje" != "2026-12-01" ]; then echo "fora da data ($hoje)"; exit 1; fi
           fi
 
       - name: Rodar
@@ -52,8 +53,15 @@ jobs:
           SHOPIFY_LOJA: ${{ secrets.SHOPIFY_LOJA }}
           SHOPIFY_CLIENT_ID: ${{ secrets.SHOPIFY_CLIENT_ID }}
           SHOPIFY_CLIENT_SECRET: ${{ secrets.SHOPIFY_CLIENT_SECRET }}
+          ACAO: ${{ inputs.acao }}
         run: |
-          [ "${{ inputs.acao }}" = "conferir" ] || python campanha/novembro.py ${{ inputs.acao }}
+          # 30/11: a sale continua como Sale (campanha/virada_sale.py); à meia-noite só sai o cashback.
+          if [ "$ACAO" = "fim-cashback" ]; then
+            python campanha/virada_sale.py fim-cashback
+            python campanha/virada_sale.py conferir-cashback | tee checklist.txt
+            exit 0
+          fi
+          [ "$ACAO" = "conferir" ] || python campanha/novembro.py "$ACAO"
           python campanha/novembro.py status | tee status.txt
 
       - name: Conferir a loja
@@ -71,7 +79,7 @@ jobs:
       # Checklist do que deveria ter ido, com check no que a loja mostra (Pedro, 29/10).
       # "conferir" só imprime aqui no log, não manda nada no grupo.
       - name: Avisar no grupo
-        if: always() && (inputs.acao == 'aplicar' || inputs.acao == 'reverter')
+        if: always() && (inputs.acao == 'aplicar' || inputs.acao == 'reverter' || inputs.acao == 'fim-cashback')
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
