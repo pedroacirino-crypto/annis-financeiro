@@ -338,6 +338,31 @@ def _competencia_dos_contratos(pagamentos: pd.DataFrame) -> pd.DataFrame:
     return pd.concat(linhas, ignore_index=True).drop(columns=["contrato"])
 
 
+# Pagamento que pertence a outro mês e não é contrato mensal (Pedro, 01/12/2026:
+# custo de evento fica no mês do evento, como as mensalidades). Casa por dia e
+# valor do extrato. E custo que não passa pelo extrato da empresa: o MDR do
+# cartão da Ana que financiou a inscrição (dados_fin.NAO_E_VENDA_STONE) fica
+# com ela até a Annis reembolsar as parcelas; o reembolso devolve o aporte de
+# R$ 1.028,28 e a diferença é custo do evento.
+_COMPETENCIA_MANUAL = [
+    ("2026-11-27", 1600.00, "2026-12", "inscrição do evento de 12/12"),
+]
+_DESPESA_SEM_EXTRATO = [
+    ("2026-12", "Eventos", 71.72, "MDR do cartão da Ana na inscrição do evento de 12/12"),
+]
+
+
+def _competencia_manual(pagamentos: pd.DataFrame) -> pd.DataFrame:
+    pagamentos = pagamentos.copy()
+    dia = pagamentos.data.dt.strftime("%Y-%m-%d")
+    for d, valor, mes, _ in _COMPETENCIA_MANUAL:
+        alvo = (dia == d) & (pagamentos.valor.abs().round(2) == round(valor, 2))
+        pagamentos.loc[alvo, "mes"] = mes
+    extras = pd.DataFrame([{"data": pd.Timestamp(f"{mes}-01"), "mes": mes, "categoria": cat, "valor": v,
+                            "contraparte": nota, "natureza": "despesa"} for mes, cat, v, nota in _DESPESA_SEM_EXTRATO])
+    return pd.concat([pagamentos, extras], ignore_index=True) if not extras.empty else pagamentos
+
+
 def _abater_devolucoes(pagamentos: pd.DataFrame) -> pd.DataFrame:
     """Devolução de fornecedor abate a despesa dele, não vira receita.
 
@@ -1774,7 +1799,7 @@ def pnl_competencia(imposto: float = IMPOSTO_PADRAO) -> dict:
     # Competência, não caixa: mensalidade no mês do serviço e devolução de
     # fornecedor abatendo a despesa dele. O fluxo de caixa continua pelo
     # extrato cru, que é o que fecha com o saldo da conta.
-    desp = _trocar_reembolso_por_fatura(_competencia_dos_contratos(_abater_devolucoes(desp)))
+    desp = _trocar_reembolso_por_fatura(_competencia_manual(_competencia_dos_contratos(_abater_devolucoes(desp))))
     # `_abater_devolucoes` roda aqui e em estoque_a_custo, nunca dentro de
     # ledger_saidas: no fluxo de caixa a devolução entra como entrada, e
     # abater dos dois lados quebraria a conferência com o saldo da conta.
