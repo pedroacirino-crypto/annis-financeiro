@@ -426,12 +426,22 @@ def marcar_vendas_stone_canceladas(stone_ids: List[str]) -> int:
     return n
 
 
+# Passagens na maquininha que não são venda: a sócia passou o próprio cartão
+# para a empresa levantar dinheiro. A liquidação entra como aporte (regra com
+# exceção em fin_regras) e as parcelas que a empresa reembolsar na fatura dela
+# devolvem esse aporte; a diferença (MDR) é o custo do financiamento.
+NAO_E_VENDA_STONE = {
+    "42962984139972": "25/11/2026, R$ 1.100 em 3x no cartão da Ana: inscrição do evento de 12/12 (Pedro, 01/12/2026)",
+}
+
+
 @memo()
 def ler_vendas_stone() -> pd.DataFrame:
     df = _ler("SELECT stone_id, data, bandeira, produto, parcelas, bruto, liquido, cartao, captura, status "
               "FROM fin_vendas_stone ORDER BY data")
     if not df.empty:
         df["data"] = pd.to_datetime(df["data"])
+        df = df[~df.stone_id.astype(str).isin(NAO_E_VENDA_STONE)].reset_index(drop=True)
     return df
 
 

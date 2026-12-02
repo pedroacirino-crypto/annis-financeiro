@@ -129,6 +129,10 @@ def _classificar_debito(nome: str, tipo: str, valor: float):
 def _classificar_credito(nome: str, tipo: str, valor: float, conta_origem: str, data: pd.Timestamp):
     if tipo == "Transferência entre contas Stone":
         if re.search(r"STONE PRINCIPAL", nome, flags=re.I):
+            # exceção com data e valor (ex.: cartão da sócia virou aporte, 01/12/2026)
+            for padrao, nat, cat, conf in _regras("entrada", data, valor):
+                if re.search(r"STONE PRINCIPAL", padrao, flags=re.I) and re.search(padrao, nome, flags=re.I):
+                    return (nat, cat, conf)
             return ("venda_fisica", "Maquininha (líquido)", "ok")
         return ("liquidacao_online", "Pagar.me", "ok")
     if tipo == "Recebível de Cartão":
