@@ -31,7 +31,8 @@
       {%- assign foto = 'annis-look-' | append: partes[0] | append: '-editorial.jpg' -%}
       {%- assign p1 = all_products[partes[1]] -%}
       {%- assign p2 = all_products[partes[2]] -%}
-      {%- unless p1.available and p2.available -%}{%- continue -%}{%- endunless -%}
+      {%- comment -%} Peça em rascunho volta de all_products como objeto vazio que passa no available (01/12/2026): conferir o handle. {%- endcomment -%}
+      {%- unless p1.handle == partes[1] and p2.handle == partes[2] and p1.available and p2.available -%}{%- continue -%}{%- endunless -%}
       {%- assign n_look = n_look | plus: 1 -%}
       {%- assign lado = n_look | modulo: 2 -%}
       <article class="annis-look{% if lado == 0 %} annis-look--inverso{% endif %}">
