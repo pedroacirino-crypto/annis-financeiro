@@ -45,7 +45,7 @@ REGRAS_DEBITO = [
     (r"VIOLET COD", "estoque", "Facção", "ok"),
     # Nika e Aliança são securitizadoras: compram o boleto do fornecedor de
     # tecido (Eco Simple) e recebem no lugar dele.
-    (r"CONCEPT TXTL|EXCIM|PROMEX|MIKKONOS|M ALMEIDA COMERCIO DE TECIDOS|CENTRAL MALHAS|APM MODA|NIKA SECURITIZADORA|ALIANCA FINAN|ECO SIMPLE", "estoque", "Tecido", "ok"),
+    (r"CONCEPT TXTL|EXCIM|PROMEX|MIKKONOS|M\.? ALMEIDA COMERCIO DE TECIDOS|CENTRAL MALHAS|APM MODA|NIKA SECURITIZADORA|ALIANCA FINAN|ECO SIMPLE", "estoque", "Tecido", "ok"),
     (r"PAULISTANA ZIPER|PARANA AVIAMENTOS|ARMARINHOS|CARDOSO DISTRIBUIDORA|DUMA AVIAMENTOS|ALTERO|MIXMETAIS|GEMMA BIJOUX|BONOR|GM2 IMPORTACAO|XIAZHI|PALACIO DAS ESPUMAS|SHPP BRASIL", "estoque", "Aviamento", "ok"),
     (r"GRAFICA PORTO BELO|AJ FERREIRA|A R FERREIRA|FM IMPRESSOS|PRINTI", "estoque", "Embalagem", "ok"),
     (r"TRANS APUCARANA|BRASPRESS|EXPRESSO SAO MIGUEL", "estoque", "Frete de insumo", "ok"),  # São Miguel: "Frete - Sao Miguel" na planilha de contas, nov/2026
