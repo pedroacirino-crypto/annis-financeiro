@@ -8,7 +8,7 @@ chegou e, para cada cadastro:
           PRAZO (15/01) voltam em cashback (quem gera é o campanha/cashback.py,
           origem "evento").
   compra  o mesmo, mais um cupom só dela: 10% numa compra no site, peças fora
-          da sale, vale até PRAZO (15/01). Código 001MARIAS (contador, nome e inicial do sobrenome), gerado no banco e mostrado na tela. Não soma com o FRETEGRATIS
+          da sale, vale até PRAZO (15/01). Código 001MARIA.S (contador, nome e inicial do sobrenome), gerado no banco e mostrado na tela. Não soma com o FRETEGRATIS
           (ele não combina com desconto de peça, para não dar frete grátis na sale; Pedro, 04/12).
 
 Por que o visitante ganha cashback e não desconto (Pedro, 04/12): quem
@@ -237,7 +237,7 @@ def processar(simular: bool = False) -> None:
             cid = c["cliente_id"] or "banco"
             codigo, desc_id, vence = c["codigo"], c["desconto_id"], None
             if c["tipo"] == "compra" and not desc_id:
-                # O código já nasce no banco e aparece na tela do iPad (001PEDROC); aqui ele vira cupom na Shopify.
+                # O código já nasce no banco e aparece na tela do iPad (001PEDRO.C); aqui ele vira cupom na Shopify.
                 codigo, desc_id, vence = cupom(c["nome"], codigo)
             with nuvem._conectar().begin() as con:
                 con.execute(text("update campanha.evento_cadastros set cliente_id = :cl, codigo = :c, desconto_id = :d where id = :id"),
@@ -280,7 +280,7 @@ def _pendentes() -> list:
 
 def previa() -> None:
     itens = pecas()
-    for tipo, v in (("compra", {"nome": "Michelle", "email": "michelle@exemplo.com", "codigo": "001MICHELLES",
+    for tipo, v in (("compra", {"nome": "Michelle", "email": "michelle@exemplo.com", "codigo": "001MICHELLE.S",
                                 "validade": PRAZO.strftime("%d/%m"), "prazo": PRAZO.strftime("%d/%m")}),
                     ("visita", {"nome": "Michelle", "email": "michelle@exemplo.com", "codigo": "", "validade": "",
                                 "prazo": PRAZO.strftime("%d/%m")})):

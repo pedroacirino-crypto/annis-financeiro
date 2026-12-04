@@ -75,7 +75,7 @@ begin
     return jsonb_build_object('ok', false, 'erro', 'limite');
   end if;
   -- Quem comprou já sai da tela com o cupom (Pedro, 04/12: o e-mail cai no lixo do Hotmail).
-  -- Código 001PEDROC: contador, primeiro nome e inicial do sobrenome, sem acento.
+  -- Código 001PEDRO.C: contador, primeiro nome e inicial do sobrenome, sem acento.
   -- O cupom fica ativo na Shopify na volta seguinte do campanha/evento.py (até 2 min).
   if tp = 'compra' then
     select c.codigo into cod from campanha.evento_cadastros c
@@ -87,7 +87,8 @@ begin
                                                         'AAAAAaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNn')), ' ');
     base := left(regexp_replace(palavras[1], '[^A-Z]', '', 'g'), 12);
     if array_length(palavras, 1) > 1 then
-      base := base || left(regexp_replace(palavras[array_length(palavras, 1)], '[^A-Z]', '', 'g'), 1);
+      -- Ponto entre o nome e a inicial (Pedro, 04/12): 001JULIA.S
+      base := base || '.' || left(regexp_replace(palavras[array_length(palavras, 1)], '[^A-Z]', '', 'g'), 1);
     end if;
     if base = '' then base := 'ANNIS'; end if;
     k := (select count(*) from campanha.evento_cadastros c where c.codigo is not null) + 1;
