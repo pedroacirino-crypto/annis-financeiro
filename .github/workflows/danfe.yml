@@ -14,6 +14,10 @@ on:
         description: "Id da nota na Olist (só para teste; vazio = pendentes)"
         required: false
         default: ""
+      refazer_etiqueta:
+        description: "Números de pedido para etiqueta nova (ex.: 1185 1188); vazio = fluxo normal"
+        required: false
+        default: ""
 
 concurrency:
   group: danfe
@@ -52,4 +56,9 @@ jobs:
           CORREIOS_AMBIENTE: ${{ vars.CORREIOS_AMBIENTE }}
           DRIVE_WEBAPP_URL: ${{ secrets.DRIVE_WEBAPP_URL }}
           DRIVE_TOKEN: ${{ secrets.DRIVE_TOKEN }}
-        run: python avisos/danfe.py ${{ inputs.nota }}
+        run: |
+          if [ -n "${{ inputs.refazer_etiqueta }}" ]; then
+            python avisos/etiqueta.py ${{ inputs.refazer_etiqueta }} --refazer
+          else
+            python avisos/danfe.py ${{ inputs.nota }}
+          fi

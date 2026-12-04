@@ -28,6 +28,7 @@ conferidos no contrato em 09/10/2026), OLIST_TOKEN, SUPABASE_URL_BANCO, TELEGRAM
 
 import base64
 import datetime as dt
+import math
 import os
 import re
 import sys
@@ -72,8 +73,12 @@ EMBALAGEM_TESTE = EMBALAGEM
 # ficar pronta, à mão, senão a cliente recebe o rastreio semanas antes do
 # envio (decisão do Pedro, 09/10/2026). Bolsa: produção de uns 10 dias, segue
 # automática, mas com 30 dias de validade em vez dos 14 padrão dos Correios.
+# Peça sob encomenda por SKU (ENC13-..., Bellagio) ou com "produzida em até N
+# dias úteis" na descrição: validade de produção + folga (_validade). A do
+# Bellagio venceu com 14 dias antes de a peça ficar pronta (#1185, 04/12/2026).
 SO_A_MAO = ("loulou",)
 VALIDADE_DIAS = {"bolsa": 30}
+FOLGA_DIAS = 10
 
 URLS = {"hom": "https://apihom.correios.com.br", "prod": "https://api.correios.com.br"}
 
@@ -182,10 +187,24 @@ def _servico(titulo: str) -> str:
     raise RuntimeError(f"frete '{titulo}' não é PAC nem SEDEX")
 
 
+def _dias_producao(item) -> int:
+    """Dias úteis de produção: o maior entre a descrição e o SKU ENC<n>-, a
+    mesma leitura de avisos/regua/plano.py e avisos.status_pedidos."""
+    h = ((item.get("product") or {}).get("descriptionHtml") or "")
+    t = re.sub(r"<[^>]+>", " ", h).replace("&nbsp;", " ").replace("\xa0", " ")
+    m = re.search(r"produ[^.]{0,80}?([0-9]+)\s*dias?\s+úteis", t, re.I)
+    s = re.match(r"ENC([0-9]+)-", item.get("sku") or "", re.I)
+    return max(int(m.group(1)) if m else 0, int(s.group(1)) if s else 0)
+
+
 def _validade(itens) -> dict:
-    """Data limite de postagem maior quando o pedido tem peça com produção."""
+    """Data limite de postagem maior quando o pedido tem peça com produção.
+    Dias úteis viram corridos (x 7/5) e ganham a folga, para feriado e atraso."""
     titulos = " ".join(i["title"] for i in itens).lower()
     dias = max([d for p, d in VALIDADE_DIAS.items() if p in titulos], default=0)
+    producao = max([_dias_producao(i) for i in itens], default=0)
+    if producao:
+        dias = max(dias, math.ceil(producao * 7 / 5) + FOLGA_DIAS)
     if not dias:
         return {}  # padrão dos Correios: criação + 14 dias
     return {"prazoPostagem": (dt.date.today() + dt.timedelta(days=dias)).strftime("%d/%m/%Y")}
@@ -268,7 +287,8 @@ _PEDIDO = """query($q: String!) { orders(first: 1, query: $q) { nodes {
   customer { displayName }
   shippingAddress { name address1 address2 city provinceCode zip phone }
   shippingLines(first: 1) { nodes { title } }
-  lineItems(first: 50) { nodes { title quantity originalUnitPriceSet { shopMoney { amount } } } }
+  lineItems(first: 50) { nodes { title sku quantity originalUnitPriceSet { shopMoney { amount } }
+                                 product { descriptionHtml } } }
 } } }"""
 
 # Ler e criar envio exige a permissão de pedidos de envio no app da Shopify
@@ -321,10 +341,10 @@ def _anotar(numero: str, codigo: str) -> None:
                     {"id": f"etq:{numero}", "tipo": f"etiqueta {codigo}"})
 
 
-def nota_do_pedido(numero: str) -> dict:
+def nota_do_pedido(numero: str, dias: int = 7) -> dict:
     """Nota autorizada do pedido, com a chave (a pesquisa da Olist não traz)."""
     from avisos import danfe
-    for n in danfe.notas_recentes(dias=7):
+    for n in danfe.notas_recentes(dias=dias):
         if str(n.get("numero_ecommerce") or "") == numero and int(n["situacao"]) in danfe.AUTORIZADAS:
             completa = danfe.olist("nota.fiscal.obter", id=n["id"])["nota_fiscal"]
             n["chave_acesso"] = completa.get("chave_acesso")
@@ -372,8 +392,40 @@ def processar(numero: str, nota: dict = None, simular: bool = False) -> str:
                          nome, arquivo)
     return codigo
 
+def refazer(numero: str) -> str:
+    """Etiqueta nova para pedido cuja pré-postagem venceu ou vai vencer antes
+    da postagem, 04/12/2026. Tira as marcas da etiqueta velha (etq, pdfdia e
+    baixa) para a nova entrar no PDF do próximo dia útil e na baixa. A velha
+    não é cancelada: sem postagem ela não é cobrada e expira sozinha; não usar
+    a impressa antes."""
+    import nuvem
+    from sqlalchemy import text
+    numero = str(numero).lstrip("#")
+    velha = _ja_tem(numero)
+    with nuvem._conectar().begin() as con:
+        con.execute(text("delete from avisos.enviados where id = any(:ids)"),
+                    {"ids": [f"etq:{numero}", f"pdfdia:{numero}", f"baixa:{numero}"]})
+    try:
+        codigo = processar(numero, nota=nota_do_pedido(numero, dias=60))
+    except Exception:
+        if velha:  # devolve a marca velha para não perder o rastro
+            with nuvem._conectar().begin() as con:
+                con.execute(text("insert into avisos.enviados (id, tipo) values (:id, :t) on conflict do nothing"),
+                            {"id": f"etq:{numero}", "t": velha})
+        raise
+    from avisos import danfe
+    danfe.mensagem(f"Etiqueta nova do pedido #{numero}: {codigo}. "
+                   + (f"A {velha.split()[1]} não vale mais; " if velha and len(velha.split()) > 1 else "")
+                   + "a nova entra no PDF do próximo dia útil.")
+    return codigo
+
+
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     if not args:
-        sys.exit("uso: python avisos/etiqueta.py <número do pedido> [--simular]")
-    print(processar(args[0], simular="--simular" in sys.argv))
+        sys.exit("uso: python avisos/etiqueta.py <número do pedido> [--simular | --refazer]")
+    if "--refazer" in sys.argv:
+        for n in args:
+            print(n, refazer(n))
+    else:
+        print(processar(args[0], simular="--simular" in sys.argv))
