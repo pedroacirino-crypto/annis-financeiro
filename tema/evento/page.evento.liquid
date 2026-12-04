@@ -23,11 +23,12 @@
 html, body { margin: 0; height: 100%; }
 body { background: var(--papel); color: var(--tinta); font: 16px/1.5 Poppins, Arial, sans-serif; }
 .tela { min-height: 100%; display: grid; grid-template-columns: 1fr; }
-.arte { background: var(--papel) url("https://cdn.shopify.com/s/files/1/0717/0005/4051/files/annis-mercado-do-bem-vertical.jpg?v=1796404306&width=1400") center 30% / cover no-repeat; min-height: 32vh; }
+/* Em pé, o cartaz inteiro no topo, sem cortar o texto; deitado, ele ocupa a metade da esquerda. */
+.arte { background: var(--papel) url("https://cdn.shopify.com/s/files/1/0717/0005/4051/files/annis-mercado-do-bem-vertical.jpg?v=1796404306&width=1400") center / contain no-repeat; min-height: 36vh; margin-top: 16px; }
 .lado { display: flex; flex-direction: column; justify-content: center; padding: 36px 40px 28px; max-width: 620px; width: 100%; margin: 0 auto; }
 @media (min-width: 900px) and (orientation: landscape) {
   .tela { grid-template-columns: 44% 56%; height: 100vh; }
-  .arte { min-height: 100vh; background-position: center; }
+  .arte { min-height: 100vh; margin-top: 0; background-size: cover; background-position: center; }
   .lado { padding: 40px 56px; }
 }
 .selo { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--vermelho); font-weight: 500; margin: 0 0 14px; }
