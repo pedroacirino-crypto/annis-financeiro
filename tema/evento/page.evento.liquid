@@ -215,9 +215,9 @@ $("form").addEventListener("submit", function (ev) {
         $("ok-texto").textContent = "";  // Pedro, 04/12: só o aviso do e-mail embaixo do cupom
         $("ok-letra").textContent = "O cupom também é enviado para o seu e-mail, " + email + ". Confira na caixa de entrada ou no lixo eletrônico.";
       } else {
-        $("ok-texto").textContent = r.novo ? "Em alguns minutos chega em " + email + " como funciona o seu cashback."
-                                           : "Esse e-mail já estava cadastrado, então o e-mail já foi para " + email + ".";
-        $("ok-letra").textContent = "Confira na caixa de entrada ou no lixo eletrônico.";
+        // Pedro, 04/12: dizer que o cashback já está garantido e o que fazer para usar.
+        $("ok-texto").textContent = "Seu cashback já está cadastrado. É só comprar em annis.store com este mesmo e-mail, " + email + ", até 15/01.";
+        $("ok-letra").textContent = "Mais detalhes no e-mail que enviamos. Confira na caixa de entrada ou no lixo eletrônico.";
       }
       $("capa-ok").className = "capa aberta";
       // Com cupom na tela, mais tempo para a cliente tirar o print antes de limpar.
