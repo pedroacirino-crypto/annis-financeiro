@@ -29,11 +29,19 @@ body { background: var(--papel); color: var(--tinta); font: 16px/1.5 Poppins, Ar
 @media (max-width: 600px) {
   .lado { padding: 26px 22px 24px; }
   h1 { font-size: 36px; }
-  .sub { font-size: 16px; margin-bottom: 20px; }
+  .sub { font-size: 22px; margin-bottom: 20px; }
   input { font-size: 17px; padding: 13px 14px; }
   .caixa h2 { font-size: 34px; }
 }
 /* Botão da equipe só no iPad: no celular a cliente entra pelo QR code certo (Pedro, 04/12). */
+.arte { position: relative; }
+.placa { display: none; }
+@media (min-width: 900px) and (orientation: landscape) {
+  .placa { display: block; position: absolute; right: 7%; bottom: 6%; width: 36%; max-width: 230px; text-align: center; }
+  .placa p { font-size: 15px; line-height: 1.35; margin: 0 0 12px; color: var(--tinta); }
+  .placa img { width: 100%; height: auto; display: block; }
+}
+.compra .placa, .qr .placa { display: none !important; }
 .qr .rodape #equipe { display: none; }
 @media (max-width: 600px) { .rodape #equipe { display: none; } }
 @media (min-width: 900px) and (orientation: landscape) {
@@ -43,7 +51,8 @@ body { background: var(--papel); color: var(--tinta); font: 16px/1.5 Poppins, Ar
 }
 .selo { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--vermelho); font-weight: 500; margin: 0 0 14px; }
 h1 { font-family: Newsreader, Georgia, serif; font-weight: 300; font-size: 46px; line-height: 1.05; margin: 0 0 14px; }
-.sub { font-size: 18px; margin: 0 0 26px; }
+/* A chamada é o CTA da página (Pedro, 04/12): grande, em serifa. */
+.sub { font-family: Newsreader, Georgia, serif; font-weight: 300; font-size: 30px; line-height: 1.2; margin: 0 0 26px; }
 .sub b { font-weight: 500; color: var(--vermelho); }
 .modo { display: none; align-self: flex-start; background: var(--tinta); color: var(--papel); font-size: 11px; letter-spacing: .16em; text-transform: uppercase; padding: 6px 10px; margin: 0 0 16px; }
 .compra .modo { display: inline-block; }
@@ -73,7 +82,10 @@ input:focus { border-color: var(--tinta); background: #fffaf1; }
 </head>
 <body>
 <div class="tela" id="tela">
-  <div class="arte" role="img" aria-label="Annis em SP no Mercado do Bem"></div>
+  <div class="arte" role="img" aria-label="Annis em SP no Mercado do Bem">
+    <div class="placa"><p>Ou cadastre-se pelo seu celular, com o QR code abaixo</p>
+      <img src="https://cdn.shopify.com/s/files/1/0717/0005/4051/files/annis-evento-qr-visita-placa.png?v=1796406120&width=600" alt="QR code do cadastro"></div>
+  </div>
   <div class="lado">
     <span class="modo">Cliente que comprou no estande</span>
     <p class="selo">Annis em SP · Mercado do Bem</p>
