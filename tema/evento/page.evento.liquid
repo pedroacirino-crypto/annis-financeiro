@@ -33,7 +33,9 @@ body { background: var(--papel); color: var(--tinta); font: 16px/1.5 Poppins, Ar
   input { font-size: 17px; padding: 13px 14px; }
   .caixa h2 { font-size: 34px; }
 }
+/* Botão da equipe só no iPad: no celular a cliente entra pelo QR code certo (Pedro, 04/12). */
 .qr .rodape #equipe { display: none; }
+@media (max-width: 600px) { .rodape #equipe { display: none; } }
 @media (min-width: 900px) and (orientation: landscape) {
   .tela { grid-template-columns: 44% 56%; height: 100vh; }
   .arte { height: auto; min-height: 100vh; background-position: center; }
