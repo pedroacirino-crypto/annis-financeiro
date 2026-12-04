@@ -212,11 +212,11 @@ $("form").addEventListener("submit", function (ev) {
       $("ok-cupom").className = comCupom ? "cupom visivel" : "cupom";
       if (comCupom) {
         $("ok-texto").textContent = "Vale 10% em peças fora da sale, numa compra no site até 15/01. Ele começa a funcionar em até 2 minutos.";
-        $("ok-letra").textContent = "Tire um print desta tela. O cupom também vai para " + email + " e pode cair no lixo eletrônico.";
+        $("ok-letra").textContent = "O cupom também é enviado para o seu e-mail, " + email + ". Confira na caixa de entrada ou no lixo eletrônico.";
       } else {
         $("ok-texto").textContent = r.novo ? "Em alguns minutos chega em " + email + " como funciona o seu cashback."
                                            : "Esse e-mail já estava cadastrado, então o e-mail já foi para " + email + ".";
-        $("ok-letra").textContent = "Se não aparecer na caixa de entrada, procure no lixo eletrônico.";
+        $("ok-letra").textContent = "Confira na caixa de entrada ou no lixo eletrônico.";
       }
       $("capa-ok").className = "capa aberta";
       // Com cupom na tela, mais tempo para a cliente tirar o print antes de limpar.
