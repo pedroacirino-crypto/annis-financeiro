@@ -84,6 +84,7 @@ input:focus { border-color: var(--tinta); background: #fffaf1; }
 .caixa h2 { font-family: Newsreader, Georgia, serif; font-weight: 300; font-size: 44px; line-height: 1.1; margin: 0 0 14px; }
 .caixa p { font-size: 18px; margin: 0 0 10px; }
 .caixa .letra { font-size: 16px; font-weight: 500; color: var(--tinta); }
+.caixa p:empty { display: none; }
 /* Cupom na tela (Pedro, 04/12): o e-mail cai no lixo do Hotmail, então quem comprou já sai com o código. */
 .cupom { display: none; border: 1px solid var(--tinta); background: #f7f1e6; padding: 18px 12px; margin: 6px 0 16px; }
 .cupom.visivel { display: block; }
@@ -211,7 +212,7 @@ $("form").addEventListener("submit", function (ev) {
       $("ok-codigo").textContent = comCupom ? r.codigo : "";
       $("ok-cupom").className = comCupom ? "cupom visivel" : "cupom";
       if (comCupom) {
-        $("ok-texto").textContent = "Vale 10% em peças fora da sale, numa compra no site até 15/01. Ele começa a funcionar em até 2 minutos.";
+        $("ok-texto").textContent = "";  // Pedro, 04/12: só o aviso do e-mail embaixo do cupom
         $("ok-letra").textContent = "O cupom também é enviado para o seu e-mail, " + email + ". Confira na caixa de entrada ou no lixo eletrônico.";
       } else {
         $("ok-texto").textContent = r.novo ? "Em alguns minutos chega em " + email + " como funciona o seu cashback."
