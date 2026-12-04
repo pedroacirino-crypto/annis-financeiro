@@ -83,6 +83,17 @@ grant execute on function site.evento_senha(text), site.evento_cadastrar(text, t
 -- O cashback do visitante entra na mesma tabela do Novembro Annis, marcado pela origem.
 alter table campanha.cashback add column if not exists origem text not null default 'novembro';
 
+-- QR code de quem comprou na tela do iPad (Pedro, 04/12): o endereço da imagem
+-- (que carrega a chave do cupom) só sai depois da senha da equipe.
+create or replace function site.evento_qr_compra(senha text) returns text
+language sql stable security definer set search_path = '' as $$
+  select c.valor from campanha.evento_config c
+  where c.chave = 'qr_compra_url'
+    and exists (select 1 from campanha.evento_config s where s.chave = 'senha_compra' and s.valor = senha);
+$$;
+revoke all on function site.evento_qr_compra(text) from public;
+grant execute on function site.evento_qr_compra(text) to anon;
+
 -- Agendamento (pg_cron chama o workflow evento.yml): a cada 2 min de 12 a 14/12 e a cada 15 min até o fim do mês.
 -- select cron.schedule('annis-evento', '*/2 * 12-14 12 *', $$select avisos.disparar_workflow('evento.yml', null)$$);
 -- select cron.schedule('annis-evento-depois', '*/15 * 15-31 12 *', $$select avisos.disparar_workflow('evento.yml', null)$$);

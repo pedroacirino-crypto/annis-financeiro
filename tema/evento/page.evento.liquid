@@ -41,12 +41,19 @@ body { background: var(--papel); color: var(--tinta); font: 16px/1.5 Poppins, Ar
   .placa p { font-size: 15px; line-height: 1.35; margin: 0 0 12px; color: var(--tinta); }
   .placa img { width: 100%; height: auto; display: block; }
 }
-.compra .placa, .qr .placa { display: none !important; }
+body:not(.compra) .placa, .qr .placa, .placa:not(.pronta) { display: none !important; }
 .qr .rodape #equipe { display: none; }
 @media (max-width: 600px) { .rodape #equipe { display: none; } }
 @media (min-width: 900px) and (orientation: landscape) {
   .tela { grid-template-columns: 44% 56%; height: 100vh; }
-  .arte { height: auto; min-height: 100vh; background-position: center; }
+  /* O cartaz fica parado na altura da tela, e a placa com o QR sempre aparece inteira. */
+  .tela { height: auto; min-height: 100vh; }
+  .arte { position: sticky; top: 0; height: 100vh; min-height: 0; background-position: center; }
+  .lado { padding-top: 28px; padding-bottom: 20px; }
+  .lado h1 { font-size: 42px; margin-bottom: 10px; }
+  .lado .sub { font-size: 27px; margin-bottom: 18px; }
+  .lado .campo { margin-bottom: 12px; }
+  .lado .modo { margin-bottom: 10px; }
   .lado { padding: 40px 56px; }
 }
 .selo { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--vermelho); font-weight: 500; margin: 0 0 14px; }
@@ -83,8 +90,8 @@ input:focus { border-color: var(--tinta); background: #fffaf1; }
 <body>
 <div class="tela" id="tela">
   <div class="arte" role="img" aria-label="Annis em SP no Mercado do Bem">
-    <div class="placa"><p>Ou cadastre-se pelo seu celular, com o QR code abaixo</p>
-      <img src="https://cdn.shopify.com/s/files/1/0717/0005/4051/files/annis-evento-qr-visita-placa.png?v=1796406120&width=600" alt="QR code do cadastro"></div>
+    <div class="placa" id="placa"><p>Ou cadastre-se pelo seu celular, com o QR code abaixo</p>
+      <img id="placa-img" alt="QR code do cupom"></div>
   </div>
   <div class="lado">
     <span class="modo">Cliente que comprou no estande</span>
@@ -213,7 +220,12 @@ $("cancelar").onclick = function () { $("capa-senha").className = "capa"; };
 function entrar() {
   var s = $("senha").value; if (!s) return;
   rpc("evento_senha", { senha: s }).then(function (ok) {
-    if (ok) { senha = s; $("capa-senha").className = "capa"; limpar(); modo("compra"); $("nome").focus(); }
+    if (ok) { senha = s; $("capa-senha").className = "capa"; limpar(); modo("compra"); $("nome").focus();
+      // QR de quem comprou na tela (Pedro, 04/12): a imagem só vem do banco com a senha certa.
+      rpc("evento_qr_compra", { senha: s }).then(function (u) {
+        if (u) { $("placa-img").onload = function () { $("placa").className = "placa pronta"; }; $("placa-img").src = u + "&width=600"; }
+      }).catch(function () {});
+    }
     else { $("a-senha").textContent = "Senha errada."; $("senha").value = ""; }
   }).catch(function () { $("a-senha").textContent = "Sem conexão agora."; });
 }
