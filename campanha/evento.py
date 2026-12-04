@@ -230,7 +230,16 @@ def processar(simular: bool = False) -> None:
             print(f"{c['id']} {c['tipo']}: {v['nome']}")
             if simular:
                 continue
-            cid = c["cliente_id"] or ("teste" if c["email"].endswith(TESTE) else cliente(c["nome"], c["email"], c["telefone"]))
+            cid = c["cliente_id"]
+            if not cid:
+                try:
+                    cid = "teste" if c["email"].endswith(TESTE) else cliente(c["nome"], c["email"], c["telefone"])
+                except RuntimeError as e:
+                    # O app da Shopify não tem permissão de escrever clientes (04/12): o cadastro
+                    # segue sem virar cliente lá; nome, e-mail e celular ficam no banco.
+                    if "ACCESS_DENIED" not in str(e):
+                        raise
+                    cid = "sem-acesso"
             codigo, desc_id, vence = c["codigo"], c["desconto_id"], None
             if c["tipo"] == "compra" and not codigo:
                 codigo, desc_id, vence = cupom(c["nome"])

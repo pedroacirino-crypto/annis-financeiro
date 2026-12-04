@@ -94,6 +94,6 @@ $$;
 revoke all on function site.evento_qr_compra(text) from public;
 grant execute on function site.evento_qr_compra(text) to anon;
 
--- Agendamento (pg_cron chama o workflow evento.yml): a cada 2 min de 12 a 14/12 e a cada 15 min até o fim do mês.
--- select cron.schedule('annis-evento', '*/2 * 12-14 12 *', $$select avisos.disparar_workflow('evento.yml', null)$$);
+-- Agendamento (pg_cron chama o workflow evento.yml): a cada 2 min de 04/12 (testes do Pedro) a 14/12 e a cada 15 min até o fim do mês.
+-- select cron.schedule('annis-evento', '*/2 * 4-14 12 *', $$select avisos.disparar_workflow('evento.yml', null)$$);
 -- select cron.schedule('annis-evento-depois', '*/15 * 15-31 12 *', $$select avisos.disparar_workflow('evento.yml', null)$$);
