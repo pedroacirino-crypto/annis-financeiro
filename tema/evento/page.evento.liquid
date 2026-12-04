@@ -83,7 +83,12 @@ input:focus { border-color: var(--tinta); background: #fffaf1; }
 .caixa { max-width: 520px; width: 100%; text-align: center; }
 .caixa h2 { font-family: Newsreader, Georgia, serif; font-weight: 300; font-size: 44px; line-height: 1.1; margin: 0 0 14px; }
 .caixa p { font-size: 18px; margin: 0 0 10px; }
-.caixa .letra { font-size: 14px; }
+.caixa .letra { font-size: 16px; font-weight: 500; color: var(--tinta); }
+/* Cupom na tela (Pedro, 04/12): o e-mail cai no lixo do Hotmail, então quem comprou já sai com o código. */
+.cupom { display: none; border: 1px solid var(--tinta); background: #f7f1e6; padding: 18px 12px; margin: 6px 0 16px; }
+.cupom.visivel { display: block; }
+.cupom span { display: block; font-size: 12px; letter-spacing: .18em; text-transform: uppercase; color: var(--vermelho); font-weight: 500; }
+.cupom strong { display: block; font-family: Newsreader, Georgia, serif; font-weight: 400; font-size: 44px; letter-spacing: .08em; margin-top: 4px; user-select: all; }
 .caixa input { text-align: center; letter-spacing: .4em; font-size: 28px; margin: 10px 0 4px; }
 .caixa .linha-botoes { display: flex; gap: 12px; margin-top: 14px; }
 .caixa .linha-botoes .btn { margin: 0; }
@@ -128,6 +133,7 @@ input:focus { border-color: var(--tinta); background: #fffaf1; }
 
 <div class="capa" id="capa-ok"><div class="caixa">
   <h2 id="ok-titulo">Pronto!</h2>
+  <div class="cupom" id="ok-cupom"><span>Seu cupom de 10%</span><strong id="ok-codigo"></strong></div>
   <p id="ok-texto"></p>
   <p class="letra" id="ok-letra"></p>
   <div class="linha-botoes"><button class="btn" id="proximo" type="button">Próximo cadastro</button></div>
@@ -201,13 +207,20 @@ $("form").addEventListener("submit", function (ev) {
       }
       var email = $("email").value.trim().toLowerCase();
       $("ok-titulo").textContent = "Pronto, " + r.nome + "!";
-      $("ok-texto").textContent = r.novo
-        ? (r.tipo === "compra" ? "Em alguns minutos o seu cupom de 10% chega em " + email + "."
-                               : "Em alguns minutos chega em " + email + " como funciona o seu cashback.")
-        : "Esse e-mail já estava cadastrado, então o e-mail já foi para " + email + ".";
-      $("ok-letra").textContent = "Se não aparecer, procure também na caixa de promoções ou de spam.";
+      var comCupom = r.tipo === "compra" && r.codigo;
+      $("ok-codigo").textContent = comCupom ? r.codigo : "";
+      $("ok-cupom").className = comCupom ? "cupom visivel" : "cupom";
+      if (comCupom) {
+        $("ok-texto").textContent = "Vale 10% em peças fora da sale, numa compra no site até 15/01. Ele começa a funcionar em até 2 minutos.";
+        $("ok-letra").textContent = "Tire um print desta tela. O cupom também vai para " + email + " e pode cair no lixo eletrônico.";
+      } else {
+        $("ok-texto").textContent = r.novo ? "Em alguns minutos chega em " + email + " como funciona o seu cashback."
+                                           : "Esse e-mail já estava cadastrado, então o e-mail já foi para " + email + ".";
+        $("ok-letra").textContent = "Se não aparecer na caixa de entrada, procure no lixo eletrônico.";
+      }
       $("capa-ok").className = "capa aberta";
-      clearTimeout(timer); if (!QR) timer = setTimeout(proximo, 15000);
+      // Com cupom na tela, mais tempo para a cliente tirar o print antes de limpar.
+      clearTimeout(timer); if (!QR) timer = setTimeout(proximo, comCupom ? 60000 : 15000);
     })
     .catch(function () { alert("Sem conexão agora. Confira a internet do iPad e tente de novo."); })
     .then(function () { b.disabled = false; b.textContent = TEXTOS[compra ? "compra" : "visita"].botao; });

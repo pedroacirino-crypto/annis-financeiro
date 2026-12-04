@@ -8,7 +8,7 @@ chegou e, para cada cadastro:
           PRAZO (15/01) voltam em cashback (quem gera é o campanha/cashback.py,
           origem "evento").
   compra  o mesmo, mais um cupom só dela: 10% numa compra no site, peças fora
-          da sale, vale até PRAZO (15/01). Código SP001MARIA. Não soma com o FRETEGRATIS
+          da sale, vale até PRAZO (15/01). Código 001MARIAS (contador, nome e inicial do sobrenome), gerado no banco e mostrado na tela. Não soma com o FRETEGRATIS
           (ele não combina com desconto de peça, para não dar frete grátis na sale; Pedro, 04/12).
 
 Por que o visitante ganha cashback e não desconto (Pedro, 04/12): quem
@@ -168,14 +168,16 @@ def cliente(nome: str, email: str, telefone: str) -> str:
         raise RuntimeError(f"Shopify customerCreate: {r['userErrors']}")
 
 
-def cupom(nome: str) -> tuple:
-    """Cupom de 10% numa compra, peças fora da sale, até PRAZO."""
+def cupom(nome: str, codigo: str = None) -> tuple:
+    """Cupom de 10% numa compra, peças fora da sale, até PRAZO. O código vem do banco
+    (já mostrado na tela); sem ele, gera um no mesmo formato."""
     with nuvem._conectar().connect() as con:
         n = con.execute(text("select count(*) from campanha.evento_cadastros where codigo is not null")).scalar() + 1
     colecao = CB._colecao_fora()
     agora = datetime.now(timezone.utc)
+    fixo = codigo
     for _ in range(5):
-        codigo = f"SP{n:03d}{CB._primeiro_nome(nome)}"
+        codigo = fixo or f"{n:03d}{CB._primeiro_nome(nome)}"
         r = _g('''mutation($d:DiscountCodeBasicInput!){discountCodeBasicCreate(basicCodeDiscount:$d){
             codeDiscountNode{id} userErrors{field message}}}''', {"d": {
             "title": f"Mercado do Bem {nome}"[:80], "code": codigo,
@@ -185,7 +187,7 @@ def cupom(nome: str) -> tuple:
             "combinesWith": {"productDiscounts": True, "orderDiscounts": False, "shippingDiscounts": True}}})["discountCodeBasicCreate"]
         if not r["userErrors"]:
             return codigo, r["codeDiscountNode"]["id"], PRAZO
-        if not any(k in str(r["userErrors"]).lower() for k in ("unique", "already", "taken")):
+        if fixo or not any(k in str(r["userErrors"]).lower() for k in ("unique", "already", "taken")):
             raise RuntimeError(f"Shopify discountCodeBasicCreate: {r['userErrors']}")
         n += 1
     raise RuntimeError(f"não consegui um código livre para {nome}")
@@ -234,8 +236,9 @@ def processar(simular: bool = False) -> None:
             # e-mail depois, a partir do banco. cliente() fica aqui caso isso mude.
             cid = c["cliente_id"] or "banco"
             codigo, desc_id, vence = c["codigo"], c["desconto_id"], None
-            if c["tipo"] == "compra" and not codigo:
-                codigo, desc_id, vence = cupom(c["nome"])
+            if c["tipo"] == "compra" and not desc_id:
+                # O código já nasce no banco e aparece na tela do iPad (001PEDROC); aqui ele vira cupom na Shopify.
+                codigo, desc_id, vence = cupom(c["nome"], codigo)
             with nuvem._conectar().begin() as con:
                 con.execute(text("update campanha.evento_cadastros set cliente_id = :cl, codigo = :c, desconto_id = :d where id = :id"),
                             {"cl": cid, "c": codigo, "d": desc_id, "id": c["id"]})
@@ -277,7 +280,7 @@ def _pendentes() -> list:
 
 def previa() -> None:
     itens = pecas()
-    for tipo, v in (("compra", {"nome": "Michelle", "email": "michelle@exemplo.com", "codigo": "SP001MICHELLE",
+    for tipo, v in (("compra", {"nome": "Michelle", "email": "michelle@exemplo.com", "codigo": "001MICHELLES",
                                 "validade": PRAZO.strftime("%d/%m"), "prazo": PRAZO.strftime("%d/%m")}),
                     ("visita", {"nome": "Michelle", "email": "michelle@exemplo.com", "codigo": "", "validade": "",
                                 "prazo": PRAZO.strftime("%d/%m")})):

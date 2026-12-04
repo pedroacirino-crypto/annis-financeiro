@@ -48,6 +48,10 @@ declare
   tp text := 'visita';
   teto int;
   novo int;
+  cod text;
+  base text;
+  k int;
+  palavras text[];
 begin
   if length(t) in (12, 13) and left(t, 2) = '55' then t := substr(t, 3); end if;
   if length(n) < 2 or n !~ '[[:alpha:]]' then
@@ -70,13 +74,38 @@ begin
   if (select count(*) from campanha.evento_cadastros c where c.tipo = tp) >= teto then
     return jsonb_build_object('ok', false, 'erro', 'limite');
   end if;
-  insert into campanha.evento_cadastros (tipo, nome, email, telefone)
-  values (tp, left(n, 80), left(e, 120), t)
+  -- Quem comprou já sai da tela com o cupom (Pedro, 04/12: o e-mail cai no lixo do Hotmail).
+  -- Código 001PEDROC: contador, primeiro nome e inicial do sobrenome, sem acento.
+  -- O cupom fica ativo na Shopify na volta seguinte do campanha/evento.py (até 2 min).
+  if tp = 'compra' then
+    select c.codigo into cod from campanha.evento_cadastros c
+     where c.tipo = 'compra' and c.email = e and c.evento = 'mercado-do-bem-2026-12';
+    if cod is not null then
+      return jsonb_build_object('ok', true, 'tipo', tp, 'novo', false, 'nome', split_part(n, ' ', 1), 'codigo', cod);
+    end if;
+    palavras := regexp_split_to_array(upper(translate(n, 'ÁÀÂÃÄáàâãäÉÈÊËéèêëÍÌÎÏíìîïÓÒÔÕÖóòôõöÚÙÛÜúùûüÇçÑñ',
+                                                        'AAAAAaaaaaEEEEeeeeIIIIiiiiOOOOOoooooUUUUuuuuCcNn')), ' ');
+    base := left(regexp_replace(palavras[1], '[^A-Z]', '', 'g'), 12);
+    if array_length(palavras, 1) > 1 then
+      base := base || left(regexp_replace(palavras[array_length(palavras, 1)], '[^A-Z]', '', 'g'), 1);
+    end if;
+    if base = '' then base := 'ANNIS'; end if;
+    k := (select count(*) from campanha.evento_cadastros c where c.codigo is not null) + 1;
+    loop
+      cod := lpad(k::text, 3, '0') || base;
+      exit when not exists (select 1 from campanha.evento_cadastros c where c.codigo = cod)
+            and not exists (select 1 from campanha.cashback b where b.codigo = cod);
+      k := k + 1;
+    end loop;
+  end if;
+  insert into campanha.evento_cadastros (tipo, nome, email, telefone, codigo)
+  values (tp, left(n, 80), left(e, 120), t, cod)
   on conflict (evento, tipo, email) do nothing;
   get diagnostics novo = row_count;
-  return jsonb_build_object('ok', true, 'tipo', tp, 'novo', novo = 1, 'nome', split_part(n, ' ', 1));
+  return jsonb_build_object('ok', true, 'tipo', tp, 'novo', novo = 1, 'nome', split_part(n, ' ', 1), 'codigo', cod);
 end $$;
 
+create unique index if not exists evento_cadastros_codigo on campanha.evento_cadastros (codigo) where codigo is not null;
 revoke all on function site.evento_senha(text), site.evento_cadastrar(text, text, text, text) from public;
 grant execute on function site.evento_senha(text), site.evento_cadastrar(text, text, text, text) to anon;
 
