@@ -4,8 +4,7 @@ O iPad do estande fica em annis.store/pages/evento e grava em
 campanha.evento_cadastros (campanha/evento.sql). Este script pega o que
 chegou e, para cada cadastro:
 
-  visita  cliente na Shopify (marcada evento-sp, aceita e-mail) e o e-mail de
-          boas-vindas com o cashback: 10% da primeira compra no site até
+  visita  o e-mail de boas-vindas com o cashback: 10% da primeira compra no site até
           PRAZO (15/01) voltam em cashback (quem gera é o campanha/cashback.py,
           origem "evento").
   compra  o mesmo, mais um cupom só dela: 10% numa compra no site, peças fora
@@ -230,16 +229,10 @@ def processar(simular: bool = False) -> None:
             print(f"{c['id']} {c['tipo']}: {v['nome']}")
             if simular:
                 continue
-            cid = c["cliente_id"]
-            if not cid:
-                try:
-                    cid = "teste" if c["email"].endswith(TESTE) else cliente(c["nome"], c["email"], c["telefone"])
-                except RuntimeError as e:
-                    # O app da Shopify não tem permissão de escrever clientes (04/12): o cadastro
-                    # segue sem virar cliente lá; nome, e-mail e celular ficam no banco.
-                    if "ACCESS_DENIED" not in str(e):
-                        raise
-                    cid = "sem-acesso"
+            # Tudo fica por fora da Shopify (Pedro, 04/12): o cadastro não vira cliente lá;
+            # nome, e-mail e celular ficam em campanha.evento_cadastros e entram nas listas de
+            # e-mail depois, a partir do banco. cliente() fica aqui caso isso mude.
+            cid = c["cliente_id"] or "banco"
             codigo, desc_id, vence = c["codigo"], c["desconto_id"], None
             if c["tipo"] == "compra" and not codigo:
                 codigo, desc_id, vence = cupom(c["nome"])
