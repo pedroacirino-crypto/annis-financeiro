@@ -517,7 +517,12 @@ divulgacao:
 evento:
   aprovado: false
   faixa: "Annis em SP · Mercado do Bem"
-  arte: "https://cdn.shopify.com/s/files/1/0717/0005/4051/files/annis-mercado-do-bem-quadrado.jpg?v=1796404301"
+  # Foto do lançamento na abertura, como no d3 (Pedro, 04/12: o cartaz do evento não combinava com as cores do e-mail
+  # e trazia local e data, que não fazem sentido depois do estande).
+  abertura:
+    img: "https://annis.store/cdn/shop/files/annis-2026-novembro-562.png?width=1200&height=1500&crop=top&format=pjpg"
+    link: "https://annis.store/collections/bellagio"
+    alt: "Conjunto Bellagio Azul"
   rotulo_novas: "Lançamento"
   rotulo_sale: "Sale"
   botao_novas: "Ver os lançamentos"
@@ -538,7 +543,6 @@ evento:
     regras:
       - "10% de desconto em qualquer peça fora da sale, inclusive nos lançamentos."
       - "Vale para uma compra no site, até {validade}."
-      - "Se for a sua primeira compra no site, dá para usar junto com o cupom FRETEGRATIS."
     botao: "Escolher minha próxima peça"
   visita:
     assunto: "{nome}, foi muito bom te conhecer"

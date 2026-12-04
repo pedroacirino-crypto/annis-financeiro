@@ -9,7 +9,8 @@ chegou e, para cada cadastro:
           PRAZO voltam em cashback (quem gera é o campanha/cashback.py,
           origem "evento").
   compra  o mesmo, mais um cupom só dela: 10% numa compra no site, peças fora
-          da sale, vale 30 dias, soma com o FRETEGRATIS. Código SP001MARIA.
+          da sale, vale 30 dias. Código SP001MARIA. Não soma com o FRETEGRATIS
+          (ele não combina com desconto de peça, para não dar frete grátis na sale; Pedro, 04/12).
 
 Por que o visitante ganha cashback e não desconto (Pedro, 04/12): quem
 comprou no estande não pode pagar mais caro que quem só passou por lá.
@@ -117,7 +118,7 @@ def montar(tipo: str, v: dict, itens: dict) -> dict:
     g, d = T["geral"], T["evento"]
     t = modelos._preencher(d[tipo], v)
     linhas = [B.faixa(d["faixa"]), B.cabecalho(),
-              DV._foto_abertura({"img": d["arte"], "link": "https://annis.store", "alt": "Annis em SP no Mercado do Bem"}),
+              DV._foto_abertura(d["abertura"]),
               B.texto(t["texto"], t["eyebrow"], t["titulo"])]
     if tipo == "compra":
         linhas.append(CE._codigo(t["rotulo_codigo"], v["codigo"]))
@@ -169,7 +170,7 @@ def cliente(nome: str, email: str, telefone: str) -> str:
 
 
 def cupom(nome: str) -> tuple:
-    """Cupom de 10% numa compra, peças fora da sale, 30 dias, soma com frete grátis."""
+    """Cupom de 10% numa compra, peças fora da sale, 30 dias."""
     with nuvem._conectar().connect() as con:
         n = con.execute(text("select count(*) from campanha.evento_cadastros where codigo is not null")).scalar() + 1
     colecao = CB._colecao_fora()

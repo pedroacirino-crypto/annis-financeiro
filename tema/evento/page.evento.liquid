@@ -23,12 +23,20 @@
 html, body { margin: 0; height: 100%; }
 body { background: var(--papel); color: var(--tinta); font: 16px/1.5 Poppins, Arial, sans-serif; }
 .tela { min-height: 100%; display: grid; grid-template-columns: 1fr; }
-/* Em pé, o cartaz inteiro no topo, sem cortar o texto; deitado, ele ocupa a metade da esquerda. */
-.arte { background: var(--papel) url("https://cdn.shopify.com/s/files/1/0717/0005/4051/files/annis-mercado-do-bem-estande.jpg?v=1796404841&width=1400") center / contain no-repeat; min-height: 36vh; margin-top: 16px; }
+/* Em pé (celular e iPad em pé): uma faixa do cartaz com o título; deitado, o cartaz ocupa a metade da esquerda. */
+.arte { background: var(--papel) url("https://cdn.shopify.com/s/files/1/0717/0005/4051/files/annis-mercado-do-bem-estande.jpg?v=1796404841&width=1400") center 38% / cover no-repeat; height: 30vh; min-height: 190px; }
 .lado { display: flex; flex-direction: column; justify-content: center; padding: 36px 40px 28px; max-width: 620px; width: 100%; margin: 0 auto; }
+@media (max-width: 600px) {
+  .lado { padding: 26px 22px 24px; }
+  h1 { font-size: 36px; }
+  .sub { font-size: 16px; margin-bottom: 20px; }
+  input { font-size: 17px; padding: 13px 14px; }
+  .caixa h2 { font-size: 34px; }
+}
+.qr .rodape #equipe { display: none; }
 @media (min-width: 900px) and (orientation: landscape) {
   .tela { grid-template-columns: 44% 56%; height: 100vh; }
-  .arte { min-height: 100vh; margin-top: 0; background-size: cover; background-position: center; }
+  .arte { height: auto; min-height: 100vh; background-position: center; }
   .lado { padding: 40px 56px; }
 }
 .selo { font-size: 12px; letter-spacing: .2em; text-transform: uppercase; color: var(--vermelho); font-weight: 500; margin: 0 0 14px; }
@@ -175,7 +183,7 @@ $("form").addEventListener("submit", function (ev) {
         : "Esse e-mail já estava cadastrado, então o e-mail já foi para " + email + ".";
       $("ok-letra").textContent = "Se não aparecer, procure também na caixa de promoções ou de spam.";
       $("capa-ok").className = "capa aberta";
-      clearTimeout(timer); timer = setTimeout(proximo, 15000);
+      clearTimeout(timer); if (!QR) timer = setTimeout(proximo, 15000);
     })
     .catch(function () { alert("Sem conexão agora. Confira a internet do iPad e tente de novo."); })
     .then(function () { b.disabled = false; b.textContent = TEXTOS[compra ? "compra" : "visita"].botao; });
@@ -197,7 +205,23 @@ function entrar() {
 }
 $("entrar").onclick = entrar;
 $("senha").addEventListener("keydown", function (e) { if (e.key === "Enter") entrar(); });
+// QR code no estande (Pedro, 04/12): a cliente abre no próprio celular. Com qr=1 o
+// celular pode preencher sozinho e a tela não volta para o próximo cadastro; com
+// c=<chave> (QR de quem comprou) abre direto no modo do cupom.
+var P = new URLSearchParams(location.search), QR = P.get("qr") === "1";
+function ligarQR() {
+  document.documentElement.className = "qr";
+  [["nome", "name"], ["email", "email"], ["tel", "tel-national"]].forEach(function (x) { $(x[0]).setAttribute("autocomplete", x[1]); });
+  $("form").setAttribute("autocomplete", "on");
+  $("proximo").textContent = "Conhecer o site";
+  $("proximo").onclick = function () { location.href = "https://annis.store/?utm_source=evento&utm_medium=qr&utm_campaign=mercado-do-bem-2026-12"; };
+}
 modo("visita");
+if (QR) {
+  ligarQR();
+  var chave = P.get("c");
+  if (chave) rpc("evento_senha", { senha: chave }).then(function (ok) { if (ok) { senha = chave; modo("compra"); } }).catch(function () {});
+}
 </script>
 {%- endraw -%}
 </body>

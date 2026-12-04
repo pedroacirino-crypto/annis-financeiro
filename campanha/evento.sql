@@ -29,10 +29,12 @@ create table if not exists campanha.evento_config (
   valor text not null
 );
 
--- A equipe digita a senha no iPad: a página confere antes de abrir o modo compra.
+-- A equipe digita a senha no iPad, ou a cliente que comprou lê o QR code de
+-- compra (chave_qr no link, Pedro 04/12): a página confere antes do modo compra.
 create or replace function site.evento_senha(senha text) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select exists (select 1 from campanha.evento_config c where c.chave = 'senha_compra' and c.valor = senha);
+  select exists (select 1 from campanha.evento_config c
+                 where c.chave in ('senha_compra', 'chave_qr') and c.valor = senha);
 $$;
 
 create or replace function site.evento_cadastrar(nome text, email text, telefone text, senha text default null)
