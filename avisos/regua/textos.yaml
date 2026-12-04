@@ -515,7 +515,7 @@ divulgacao:
 # Quem se cadastra no iPad recebe um destes logo depois. Variáveis: {nome},
 # {email}, {codigo}, {validade} (dd/mm), {prazo} (dd/mm). Só sai com aprovado: true.
 evento:
-  aprovado: false
+  aprovado: true   # Pedro, 04/12
   faixa: "Annis em SP · Mercado do Bem"
   # Foto do lançamento na abertura, como no d3 (Pedro, 04/12: o cartaz do evento não combinava com as cores do e-mail
   # e trazia local e data, que não fazem sentido depois do estande).

@@ -6,10 +6,10 @@ chegou e, para cada cadastro:
 
   visita  cliente na Shopify (marcada evento-sp, aceita e-mail) e o e-mail de
           boas-vindas com o cashback: 10% da primeira compra no site até
-          PRAZO voltam em cashback (quem gera é o campanha/cashback.py,
+          PRAZO (15/01) voltam em cashback (quem gera é o campanha/cashback.py,
           origem "evento").
   compra  o mesmo, mais um cupom só dela: 10% numa compra no site, peças fora
-          da sale, vale 30 dias. Código SP001MARIA. Não soma com o FRETEGRATIS
+          da sale, vale até PRAZO (15/01). Código SP001MARIA. Não soma com o FRETEGRATIS
           (ele não combina com desconto de peça, para não dar frete grátis na sale; Pedro, 04/12).
 
 Por que o visitante ganha cashback e não desconto (Pedro, 04/12): quem
@@ -46,9 +46,9 @@ from sqlalchemy import text  # noqa: E402
 EVENTO = "mercado-do-bem-2026-12"
 TAG = "evento-sp-2026-12"
 BRT = timezone(timedelta(hours=-3))
-# Primeira compra no site que gera cashback para quem passou no estande: até 30 dias depois do evento.
-PRAZO = datetime(2027, 1, 13, 23, 59, 59, tzinfo=BRT)
-VALIDADE_CUPOM = timedelta(days=30)
+# Uma data só para as duas regras (Pedro, 04/12): o cupom de quem comprou vale até 15/01 e
+# a primeira compra no site de quem visitou precisa sair até 15/01 para gerar o cashback.
+PRAZO = datetime(2027, 1, 15, 23, 59, 59, tzinfo=BRT)
 DESCONTO = 0.10
 REMETENTE = DV.REMETENTE
 CONTATO = DV.CONTATO
@@ -170,7 +170,7 @@ def cliente(nome: str, email: str, telefone: str) -> str:
 
 
 def cupom(nome: str) -> tuple:
-    """Cupom de 10% numa compra, peças fora da sale, 30 dias."""
+    """Cupom de 10% numa compra, peças fora da sale, até PRAZO."""
     with nuvem._conectar().connect() as con:
         n = con.execute(text("select count(*) from campanha.evento_cadastros where codigo is not null")).scalar() + 1
     colecao = CB._colecao_fora()
@@ -180,12 +180,12 @@ def cupom(nome: str) -> tuple:
         r = _g('''mutation($d:DiscountCodeBasicInput!){discountCodeBasicCreate(basicCodeDiscount:$d){
             codeDiscountNode{id} userErrors{field message}}}''', {"d": {
             "title": f"Mercado do Bem {nome}"[:80], "code": codigo,
-            "startsAt": agora.isoformat(), "endsAt": (agora + VALIDADE_CUPOM).isoformat(),
+            "startsAt": agora.isoformat(), "endsAt": PRAZO.isoformat(),
             "customerSelection": {"all": True}, "usageLimit": 1, "appliesOncePerCustomer": True,
             "customerGets": {"value": {"percentage": DESCONTO}, "items": {"collections": {"add": [colecao]}}},
             "combinesWith": {"productDiscounts": True, "orderDiscounts": False, "shippingDiscounts": True}}})["discountCodeBasicCreate"]
         if not r["userErrors"]:
-            return codigo, r["codeDiscountNode"]["id"], agora + VALIDADE_CUPOM
+            return codigo, r["codeDiscountNode"]["id"], PRAZO
         if not any(k in str(r["userErrors"]).lower() for k in ("unique", "already", "taken")):
             raise RuntimeError(f"Shopify discountCodeBasicCreate: {r['userErrors']}")
         n += 1
@@ -239,7 +239,7 @@ def processar(simular: bool = False) -> None:
                             {"cl": cid, "c": codigo, "d": desc_id, "id": c["id"]})
             if codigo:
                 v["codigo"] = codigo
-                v["validade"] = (vence or (c["criado_em"] + VALIDADE_CUPOM)).astimezone(BRT).strftime("%d/%m")
+                v["validade"] = PRAZO.strftime("%d/%m")
             m = montar(c["tipo"], v, itens)
             token = secrets.token_urlsafe(9)
             with nuvem._conectar().begin() as con:
@@ -276,7 +276,7 @@ def _pendentes() -> list:
 def previa() -> None:
     itens = pecas()
     for tipo, v in (("compra", {"nome": "Michelle", "email": "michelle@exemplo.com", "codigo": "SP001MICHELLE",
-                                "validade": "11/01", "prazo": PRAZO.strftime("%d/%m")}),
+                                "validade": PRAZO.strftime("%d/%m"), "prazo": PRAZO.strftime("%d/%m")}),
                     ("visita", {"nome": "Michelle", "email": "michelle@exemplo.com", "codigo": "", "validade": "",
                                 "prazo": PRAZO.strftime("%d/%m")})):
         m = montar(tipo, v, itens)

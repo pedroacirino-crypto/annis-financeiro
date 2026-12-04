@@ -90,7 +90,7 @@ input:focus { border-color: var(--tinta); background: #fffaf1; }
         <input id="tel" name="tel" type="tel" inputmode="numeric" autocomplete="off" placeholder="(11) 91234-5678" enterkeyhint="done">
         <div class="aviso" id="a-tel"></div></div>
       <button class="btn" id="enviar" type="submit">Quero meu cashback</button>
-      <p class="letra" id="letra">O cashback chega por e-mail depois da compra e vale em peças fora da sale.</p>
+      <p class="letra" id="letra">Compre no site até 15/01. O cashback chega por e-mail depois da compra e vale em peças fora da sale.</p>
     </form>
     <div class="rodape"><span>annis.store</span><button class="link" id="equipe" type="button">Equipe</button></div>
   </div>
@@ -122,9 +122,9 @@ function rpc(f, corpo) {
 function $(id) { return document.getElementById(id); }
 var TEXTOS = {
   visita: { titulo: "Que bom te ver por aqui", sub: "Deixe seu contato e ganhe <b>10% de cashback</b> na sua primeira compra no site.",
-            botao: "Quero meu cashback", letra: "O cashback chega por e-mail depois da compra e vale em peças fora da sale." },
+            botao: "Quero meu cashback", letra: "Compre no site até 15/01. O cashback chega por e-mail depois da compra e vale em peças fora da sale." },
   compra: { titulo: "Obrigada pela sua compra", sub: "Deixe seu contato e receba um <b>cupom de 10%</b> para a sua próxima compra no site.",
-            botao: "Quero meu cupom", letra: "O cupom chega por e-mail em alguns minutos e vale por 30 dias em peças fora da sale." }
+            botao: "Quero meu cupom", letra: "O cupom chega por e-mail em alguns minutos e vale até 15/01 em peças fora da sale." }
 };
 function modo(m) {
   var t = TEXTOS[m];
