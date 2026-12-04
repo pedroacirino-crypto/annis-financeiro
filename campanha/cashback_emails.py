@@ -53,7 +53,12 @@ def montar(qual: str, v: dict) -> dict:
     """v: nome, valor, codigo, validade, minimo, pedido."""
     T = modelos.textos()
     g, c = T["geral"], T["cashback"]
-    t = modelos._preencher(c[qual], v)
+    base = c[qual]
+    if v.get("origem") == "evento":
+        # Cashback de quem passou no estande do Mercado do Bem: faixa e cb1 próprios.
+        ev = T.get("cashback_evento", {})
+        base = {**base, **ev.get(qual, {}), "faixa": ev.get("faixa", base.get("faixa"))}
+    t = modelos._preencher(base, v)
     link_wa = B.link_whatsapp(g["whatsapp"], f"Oi, é sobre o meu cashback {v['codigo']}")
     linhas = [B.faixa(t["faixa"]), B.cabecalho(), B.texto(t["texto"], t["eyebrow"], t["titulo"])]
     if qual != "cb6":
@@ -68,7 +73,8 @@ def montar(qual: str, v: dict) -> dict:
 def vencido_o_prazo(qual: str, c: dict, agora: datetime) -> bool:
     """O e-mail `qual` já deveria ter saído para o crédito `c`?"""
     if qual == "cb2":
-        return agora >= c["emitido_em"] + timedelta(days=30)
+        # O do estande vale só 30 dias: o lembrete de 30 dias chegaria depois de vencer.
+        return c.get("origem") != "evento" and agora >= c["emitido_em"] + timedelta(days=30)
     if qual == "cb3":
         return agora >= NATAL and c["emitido_em"] < NATAL - timedelta(days=3)
     if qual == "cb4":
@@ -83,7 +89,7 @@ def dados(c: dict) -> dict:
     nome = (c.get("cliente") or "").strip().split(" ")[0].title() or "tudo bem"
     return {"nome": nome, "valor": f"{float(c['valor']):.0f}", "codigo": c["codigo"],
             "validade": c["vence_em"].astimezone(BRT).strftime("%d/%m"), "minimo": minimo_de(float(c["valor"])),
-            "pedido": c["pedido"]}
+            "pedido": c["pedido"], "origem": c.get("origem") or "novembro"}
 
 
 def previa():

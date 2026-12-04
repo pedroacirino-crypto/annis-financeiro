@@ -264,11 +264,11 @@ _SALE_AO_VIVO = """query($h:String!){collectionByHandle(handle:$h){products(firs
   variants(first:20){nodes{price compareAtPrice availableForSale}}}}}}"""
 
 
-def sale_ao_vivo(n: int = 4) -> list:
+def sale_ao_vivo(n: int = 4, handle: str = "novembro-annis") -> list:
     """As peças da sale com mais desconto, pelo preço que está no site agora
     (o fim de semana de 27/11 aprofundou a sale para até 45%), uma de cada tipo."""
     linhas = []
-    for p in _g(_SALE_AO_VIVO, {"h": "novembro-annis"})["collectionByHandle"]["products"]["nodes"]:
+    for p in _g(_SALE_AO_VIVO, {"h": handle})["collectionByHandle"]["products"]["nodes"]:
         vs = [v for v in p["variants"]["nodes"] if v["availableForSale"] and v["compareAtPrice"]
               and float(v["compareAtPrice"]) > float(v["price"])]
         if p["status"] != "ACTIVE" or not p["featuredMedia"] or not vs:

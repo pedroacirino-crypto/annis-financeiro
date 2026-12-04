@@ -168,6 +168,61 @@ def gerar(simular):
                  "b": base, "v": valor, "c": codigo, "d": desc_id, "vence": vence})
 
 
+# Quem passou no estande do Mercado do Bem (campanha/evento.py, Pedro 04/12): a
+# primeira compra paga no site depois do cadastro, até evento.PRAZO, gera 10% de
+# cashback com as mesmas regras, valendo 30 dias. Quem comprou no estande já
+# ganhou cupom e fica de fora.
+EVENTO_INICIO = "2026-12-12T15:00:00Z"   # 12h de 12/12 em Brasília, abertura do estande
+EVENTO_VALIDADE = timedelta(days=30)
+
+
+def gerar_evento(simular):
+    from campanha.evento import PRAZO
+    with nuvem._conectar().connect() as con:
+        visitas = {r[0]: r[1] for r in con.execute(text(
+            "select v.email, min(v.criado_em) from campanha.evento_cadastros v where v.tipo = 'visita'"
+            " and not exists (select 1 from campanha.evento_cadastros c where c.tipo = 'compra' and c.email = v.email)"
+            " group by v.email"))}
+        ja_ganhou = {r[0] for r in con.execute(text("select email from campanha.cashback where origem = 'evento'"))}
+    agora = datetime.now(timezone.utc)
+    pendentes = {e: d for e, d in visitas.items() if e not in ja_ganhou}
+    if not pendentes or agora < datetime.fromisoformat(EVENTO_INICIO.replace("Z", "+00:00")):
+        return
+    ja = _ja_tem()
+    pedidos = sorted(_pedidos(f"created_at:>={EVENTO_INICIO} created_at:<={PRAZO.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%SZ}"),
+                     key=lambda o: o["createdAt"])
+    colecao = None
+    for o in pedidos:
+        email = (o.get("email") or (o.get("customer") or {}).get("email") or "").strip().lower()
+        if email not in pendentes or o["name"] in ja:
+            continue
+        if datetime.fromisoformat(o["createdAt"].replace("Z", "+00:00")) < pendentes[email]:
+            continue
+        if o["test"] or o["cancelledAt"] or "link-stone" in (o["tags"] or []):
+            continue
+        if o["displayFinancialStatus"] not in ("PAID", "PARTIALLY_REFUNDED"):
+            continue  # pagamento ainda não confirmado (Pix pendente) não conta como compra
+        pendentes.pop(email)
+        base = _base(o["subtotalPriceSet"]["shopMoney"]["amount"], o["paymentGatewayNames"])
+        valor = credito_de(base)
+        if valor < 1:
+            continue
+        vence = agora + EVENTO_VALIDADE
+        print(f"{o['name']} (estande): base R$ {base:.2f}, crédito R$ {valor}, compra mínima R$ {minimo_de(valor)}")
+        if simular:
+            continue
+        colecao = colecao or _colecao_fora()
+        codigo, desc_id = _criar_codigo(o["name"], valor, colecao, vence, (o.get("customer") or {}).get("displayName"))
+        with nuvem._conectar().begin() as con:
+            con.execute(text(
+                "insert into campanha.cashback (pedido, pedido_id, cliente, email, base, valor, codigo, desconto_id, vence_em, origem)"
+                " values (:p, :pid, :cl, :e, :b, :v, :c, :d, :vence, 'evento') on conflict (pedido) do nothing"),
+                {"p": o["name"], "pid": o["id"], "cl": (o.get("customer") or {}).get("displayName"), "e": email,
+                 "b": base, "v": valor, "c": codigo, "d": desc_id, "vence": vence})
+        _telegram(f"Cashback do Mercado do Bem: {o['name']} ({(o.get('customer') or {}).get('displayName') or email}) "
+                  f"foi a primeira compra depois do estande e gerou R$ {valor} ({codigo}).")
+
+
 def _atualizar(pedido, **campos):
     sets = ", ".join(f"{k} = :{k}" for k in campos)
     with nuvem._conectar().begin() as con:
@@ -272,10 +327,10 @@ def _reemitir(c, sobra):
     codigo, desc_id = _criar_codigo(f"{raiz}-{n}", sobra, _colecao_fora(), c["vence_em"], c["cliente"])
     with nuvem._conectar().begin() as con:
         con.execute(text(
-            "insert into campanha.cashback (pedido, pedido_id, cliente, email, base, valor, codigo, desconto_id, vence_em)"
-            " values (:p, :pid, :cl, :e, :b, :v, :c, :d, :vence)"),
+            "insert into campanha.cashback (pedido, pedido_id, cliente, email, base, valor, codigo, desconto_id, vence_em, origem)"
+            " values (:p, :pid, :cl, :e, :b, :v, :c, :d, :vence, :o)"),
             {"p": f"{raiz}-{n}", "pid": c["pedido_id"], "cl": c["cliente"], "e": c["email"], "b": c["base"],
-             "v": sobra, "c": codigo, "d": desc_id, "vence": c["vence_em"]})
+             "v": sobra, "c": codigo, "d": desc_id, "vence": c["vence_em"], "o": c.get("origem") or "novembro"})
     return f"{raiz}-{n}", codigo
 
 
@@ -385,6 +440,7 @@ def emails(simular):
 
 def main(simular=False):
     gerar(simular)
+    gerar_evento(simular)
     devolucoes(simular)
     usos(simular)
     vencimentos(simular)

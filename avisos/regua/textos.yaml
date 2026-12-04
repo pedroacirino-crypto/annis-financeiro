@@ -510,3 +510,56 @@ divulgacao:
       - "10% em todo o site, exceto acessórios e peças da sale, até hoje, 29/11, às 23h59. O desconto já aparece no preço."
       - "Peças da sale com até 45% off até amanhã, 30/11, às 23h59, enquanto durar o estoque."
       - "10% de volta em cashback em todas as compras no site até 30/11. O código chega por e-mail depois do pedido e vale até 31/01 em peças fora da sale."
+
+# Estande no Mercado do Bem, 12 e 13/12/2026 (campanha/evento.py, Pedro 04/12).
+# Quem se cadastra no iPad recebe um destes logo depois. Variáveis: {nome},
+# {email}, {codigo}, {validade} (dd/mm), {prazo} (dd/mm). Só sai com aprovado: true.
+evento:
+  aprovado: false
+  faixa: "Annis em SP · Mercado do Bem"
+  arte: "https://cdn.shopify.com/s/files/1/0717/0005/4051/files/annis-mercado-do-bem-quadrado.jpg?v=1796404301"
+  rotulo_novas: "Lançamento"
+  rotulo_sale: "Sale"
+  botao_novas: "Ver os lançamentos"
+  link_novas: "https://annis.store/collections/shop?sort_by=created-descending"
+  botao_sale: "Ver toda a sale"
+  link_sale: "https://annis.store/collections/sale"
+  sair: "Não quero mais receber e-mails da Annis"
+  compra:
+    assunto: "{nome}, seu cupom de 10% na Annis"
+    previa: "Foi muito bom te conhecer no Mercado do Bem. Seu cupom vale até {validade}."
+    eyebrow: "Mercado do Bem"
+    titulo: "Que bom te conhecer, {nome}"
+    texto:
+      - "Obrigada por passar no nosso estande no Mercado do Bem e por levar uma Annis com você."
+      - "Como agradecimento, aqui está um cupom de 10% para a sua próxima compra no site. Ele é seu e vale até {validade}."
+    rotulo_codigo: "Seu cupom de 10%"
+    rotulo_regras: "Como usar"
+    regras:
+      - "10% de desconto em qualquer peça fora da sale, inclusive nos lançamentos."
+      - "Vale para uma compra no site, até {validade}."
+      - "Se for a sua primeira compra no site, dá para usar junto com o cupom FRETEGRATIS."
+    botao: "Escolher minha próxima peça"
+  visita:
+    assunto: "{nome}, foi muito bom te conhecer"
+    previa: "Na sua primeira compra no site, 10% voltam para você em cashback."
+    eyebrow: "Mercado do Bem"
+    titulo: "Que bom te conhecer, {nome}"
+    texto:
+      - "Obrigada por passar no nosso estande no Mercado do Bem. Agora você pode conhecer a Annis com calma, pelo site."
+      - "Na sua primeira compra no site até {prazo}, 10% do valor das peças voltam para você em cashback, para usar na compra seguinte."
+    oferta: ["10%", "de cashback na sua primeira compra no site"]
+    rotulo_regras: "Como funciona"
+    regras:
+      - "Compre no site até {prazo} com este mesmo e-mail, {email}."
+      - "Depois que o pagamento for confirmado, o cashback chega por e-mail, num código pessoal que vale 30 dias."
+      - "O cashback vale em peças fora da sale e cobre até 30% do valor da compra em que for usado."
+    botao: "Conhecer o site"
+
+# Cashback de quem passou no estande (origem "evento" em campanha.cashback):
+# os mesmos e-mails do cashback, com a faixa e o cb1 trocados.
+cashback_evento:
+  faixa: "Annis · cashback"
+  cb1:
+    texto:
+      - "Oi, {nome}. Pela sua primeira compra no site depois do Mercado do Bem, você ganhou R$ {valor} de cashback. É só usar o código abaixo numa próxima compra no site, até {validade}."
