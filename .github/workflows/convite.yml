@@ -1,0 +1,61 @@
+# Convite por e-mail para o estande no Mercado do Bem (campanha/convite_evento.py).
+# Disparado pelo pg_cron do Supabase: c1 em 06/12 às 19h, c2 em 11/12 às 19h.
+# O script só manda dentro da janela, com o texto aprovado, e nunca repete.
+name: Convite Mercado do Bem
+
+on:
+  workflow_dispatch:
+    inputs:
+      qual:
+        description: "c1 ou c2 (envia), ou previa-c1 / previa-c2 (só para a contato@)"
+        required: true
+      simular:
+        description: "Só mostrar (sim/nao)"
+        required: false
+        default: "nao"
+
+concurrency:
+  group: convite
+  cancel-in-progress: false
+
+jobs:
+  convite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Preparar
+        run: pip install --quiet requests sqlalchemy psycopg2-binary pyyaml
+
+      - name: Enviar
+        env:
+          SUPABASE_URL_BANCO: ${{ secrets.SUPABASE_URL_BANCO }}
+          SHOPIFY_LOJA: ${{ secrets.SHOPIFY_LOJA }}
+          SHOPIFY_CLIENT_ID: ${{ secrets.SHOPIFY_CLIENT_ID }}
+          SHOPIFY_CLIENT_SECRET: ${{ secrets.SHOPIFY_CLIENT_SECRET }}
+          GMAIL_SENHA_APP: ${{ secrets.GMAIL_SENHA_APP }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          QUAL: ${{ inputs.qual }}
+        run: |
+          case "$QUAL" in
+            previa-*) python campanha/convite_evento.py previa "${QUAL#previa-}" ;;
+            *) python campanha/convite_evento.py enviar "$QUAL" ${{ inputs.simular == 'sim' && '--simular' || '' }} ;;
+          esac
+
+      - name: Avisar no grupo se falhar
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          curl -s -o /dev/null --retry 3 --connect-timeout 10 \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
+            --data-urlencode "text=Convite do Mercado do Bem (${{ inputs.qual }}) deu erro ou não saiu. Detalhe: ${LINK}"

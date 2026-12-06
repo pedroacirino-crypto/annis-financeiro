@@ -567,3 +567,50 @@ cashback_evento:
   cb1:
     texto:
       - "Oi, {nome}. Pela sua primeira compra no site depois do Mercado do Bem, você ganhou R$ {valor} de cashback. É só usar o código abaixo numa próxima compra no site, até {validade}."
+
+# Convite para o estande no Mercado do Bem (campanha/convite_evento.py, Pedro 06/12).
+# Para a base do estado de SP e quem não tem endereço. c1 no domingo 06/12 às 19h,
+# c2 (lembrete) na sexta 11/12 às 19h. Só sai com aprovado: true. {virgula_nome} é
+# ", Maria" ou vazio quando o cadastro não tem nome.
+convite_evento:
+  aprovado: false
+  faixa: "Annis em SP · Mercado do Bem"
+  abertura:
+    img: "https://annis.store/cdn/shop/files/annis-2026-novembro-562.png?width=1200&height=1500&crop=top&format=pjpg"
+    link: "https://annis.store/collections/bellagio"
+    alt: "Conjunto Bellagio Azul"
+  mapa: "https://www.google.com/maps/search/?api=1&query=Galeria+Conjunto+Zarvos+Av.+S%C3%A3o+Lu%C3%ADs+258+S%C3%A3o+Paulo"
+  rotulo_quando: "Quando"
+  quando:
+    - "Sábado, 12/12, das 12h às 20h"
+    - "Domingo, 13/12, das 10h às 18h"
+  rotulo_onde: "Onde"
+  onde:
+    - "Galeria Conjunto Zarvos"
+    - "Av. São Luís, 258, República, São Paulo"
+    - "Entrada gratuita"
+  rotulo_estande: "No estande"
+  estande:
+    - "Deixe seu contato e ganhe 10% de cashback na sua primeira compra no site."
+    - "Comprou no estande? Você leva também um cupom de 10% para a próxima compra no site."
+  botao_mapa: "Ver como chegar"
+  rotulo_novas: "Vai estar lá"
+  botao_novas: "Ver a coleção no site"
+  link_novas: "https://annis.store/collections/shop?sort_by=created-descending"
+  sair: "Não quero mais receber e-mails da Annis"
+  c1:
+    assunto: "A Annis vai estar em São Paulo, nos dias 12 e 13"
+    previa: "Mercado do Bem, Galeria Conjunto Zarvos. Venha ver e provar a coleção de perto."
+    eyebrow: "Mercado do Bem"
+    titulo: "A Annis em São Paulo"
+    texto:
+      - "Oi{virgula_nome}. Nos dias 12 e 13 de dezembro a Annis vai estar no Mercado do Bem, em São Paulo."
+      - "Vamos levar a coleção para você ver, tocar e provar de perto. Vai ser muito bom te ver por lá."
+  c2:
+    assunto: "É amanhã: a Annis no Mercado do Bem"
+    previa: "Sábado das 12h às 20h e domingo das 10h às 18h, na Galeria Conjunto Zarvos."
+    eyebrow: "É amanhã"
+    titulo: "Te esperamos no Mercado do Bem"
+    texto:
+      - "Oi{virgula_nome}. Amanhã e domingo a Annis está no Mercado do Bem, na República, em São Paulo."
+      - "Passa no estande para ver e provar a coleção de perto."
