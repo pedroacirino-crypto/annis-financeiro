@@ -573,7 +573,7 @@ cashback_evento:
 # c2 (lembrete) na sexta 11/12 às 19h. Só sai com aprovado: true. {virgula_nome} é
 # ", Maria" ou vazio quando o cadastro não tem nome.
 convite_evento:
-  aprovado: false
+  aprovado: true   # c1 aprovado pelo Pedro em 06/12 (o c2 de sexta ainda vai ser trabalhado)
   faixa: "Annis em SP · Mercado do Bem"
   # O banner 4x5 do evento abre o e-mail (Pedro, 06/12); data, horários e endereço já estão nele.
   cartaz: "https://cdn.shopify.com/s/files/1/0717/0005/4051/files/annis-mercado-do-bem-convite-4x5-v2.jpg?v=1796572603"
