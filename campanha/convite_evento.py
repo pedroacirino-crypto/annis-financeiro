@@ -76,19 +76,31 @@ def _bloco(rotulo: str, linhas: list) -> str:
     return CE._regras(rotulo, linhas)
 
 
-def montar(qual: str, nome: str, novas: list) -> dict:
+# Cores do cartaz do evento (Pedro, 06/12: o convite tem que ser o banner do evento,
+# não parecer com os outros e-mails). Troca as cores da régua pelas do cartaz.
+PAPEL, VERMELHO, PRETO, LINHA_CARTAZ = "#ebe3d0", "#b4323b", "#161412", "#cfc2aa"
+
+
+def _cores_do_cartaz(html: str) -> str:
+    html = html.replace(f"background:{B.MARROM};color:{B.CREME}", f"background:{VERMELHO};color:{PAPEL}", 1)  # faixa
+    for velho, novo in ((B.CREME, PAPEL), (B.FUNDO, PAPEL), (B.MARROM, PRETO), (B.LINHA, LINHA_CARTAZ), (B.TINTA, PRETO)):
+        html = html.replace(velho, novo).replace(velho.upper(), novo)
+    return html
+
+
+def montar(qual: str, nome: str, novas: list = None) -> dict:
+    """O cartaz 4x5 do evento abre o e-mail (já traz data, horários e endereço);
+    embaixo, o convite curto, o que a pessoa ganha no estande e o mapa."""
     T = modelos.textos()
     g, d = T["geral"], T["convite_evento"]
     t = modelos._preencher(d[qual], {"virgula_nome": f", {nome}" if nome else ""})
-    linhas = [B.faixa(d["faixa"]), B.cabecalho(), DV._foto_abertura(d["abertura"]),
+    linhas = [B.faixa(d["faixa"]),
+              DV._foto_abertura({"img": d["cartaz"], "link": d["mapa"], "alt": "Annis em SP no Mercado do Bem, 12 e 13 de dezembro"}),
               B.texto(t["texto"], t["eyebrow"], t["titulo"]),
-              _bloco(d["rotulo_quando"], d["quando"]),
-              _bloco(d["rotulo_onde"], d["onde"]),
+              _bloco(d["rotulo_estande"], d["estande"]),
               B.botao(d["botao_mapa"], d["mapa"]),
-              _bloco(d["rotulo_estande"], d["estande"])]
-    if novas:
-        linhas.append(EV._grade_novas(d["rotulo_novas"], novas))
-        linhas.append(B.botao(d["botao_novas"], d["link_novas"]))
+              B._sec(f'<p style="margin:0;font-size:13px;text-align:center;"><a href="{d["link_novas"]}" style="color:{B.MARROM};">'
+                     f'{B.esc(d["botao_novas"])}</a></p>', topo=0, base=18, alinhar="center")]
     links = [(a, b.replace("{whatsapp}", B.link_whatsapp(g["whatsapp"], "Oi, vi o convite do Mercado do Bem")))
              for a, b in g["rodape_links"]]
     rodape = B.rodape(g["rodape"], links, g["empresa"])
@@ -98,6 +110,7 @@ def montar(qual: str, nome: str, novas: list) -> dict:
     marca = f"utm_source=email&amp;utm_medium=email&amp;utm_campaign=convite-mercado-do-bem&amp;utm_content={qual}"
     html = re.sub(r'href="(https://annis\.store[^"]*)"',
                   lambda m: f'href="{m[1]}{"&amp;" if "?" in m[1] else "?"}{marca}"', B.documento(t["assunto"], t["previa"], linhas))
+    html = _cores_do_cartaz(html)
     return {"assunto": t["assunto"], "html": html, "texto": modelos._texto_plano(html, t["previa"])}
 
 
@@ -114,7 +127,7 @@ def enviar(qual: str, simular: bool = False) -> None:
             DV.sairam_por_email()
         except Exception as e:  # sem ler a caixa o envio segue
             print(f"caixa: {type(e).__name__}")
-    novas = EV.novas(4)
+    novas = None
     pessoas = fila(qual)
     print(f"{qual}: {len(pessoas)} na fila")
     if simular:
@@ -155,7 +168,7 @@ def enviar(qual: str, simular: bool = False) -> None:
 
 
 def previa(quais=("c1", "c2")) -> None:
-    novas = EV.novas(4)
+    novas = None
     for qual in quais:
         m = montar(qual, "Michelle", novas)
         html, texto = DV._finalizar(m["html"], m["texto"], "previa")
