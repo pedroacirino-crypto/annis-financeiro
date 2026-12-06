@@ -97,9 +97,9 @@ def montar(qual: str, nome: str, novas: list = None) -> dict:
     linhas = [DV._foto_abertura({"img": d["cartaz"], "link": d["mapa"], "alt": "Annis em SP no Mercado do Bem, 12 e 13 de dezembro"}),
               B.texto(t["texto"], t["eyebrow"], t["titulo"]),
               _bloco(d["rotulo_estande"], d["estande"]),
-              B.botao(d["botao_mapa"], d["mapa"]),
-              B._sec(f'<p style="margin:0;font-size:13px;text-align:center;"><a href="{d["link_novas"]}" style="color:{B.MARROM};">'
-                     f'{B.esc(d["botao_novas"])}</a></p>', topo=0, base=18, alinhar="center")]
+              # CTA principal no vermelho do cartaz; o do site vira botão vazado, maior que o link de antes (Pedro, 06/12).
+              B.botao(d["botao_mapa"], d["mapa"]).replace(B.MARROM, VERMELHO).replace(B.CREME, PAPEL),
+              B._sec(B._botao(d["botao_novas"], d["link_novas"], vazado=True), topo=0, base=22, alinhar="center")]
     links = [(a, b.replace("{whatsapp}", B.link_whatsapp(g["whatsapp"], "Oi, vi o convite do Mercado do Bem")))
              for a, b in g["rodape_links"]]
     rodape = B.rodape(g["rodape"], links, g["empresa"])
@@ -110,6 +110,8 @@ def montar(qual: str, nome: str, novas: list = None) -> dict:
     html = re.sub(r'href="(https://annis\.store[^"]*)"',
                   lambda m: f'href="{m[1]}{"&amp;" if "?" in m[1] else "?"}{marca}"', B.documento(t["assunto"], t["previa"], linhas))
     html = _cores_do_cartaz(html)
+    # O banner encosta no topo do bloco, sem a margem de cima da régua (Pedro, 06/12).
+    html = html.replace('<tr><td align="center" style="padding:24px 0;">', '<tr><td align="center" style="padding:0 0 24px 0;">', 1)
     return {"assunto": t["assunto"], "html": html, "texto": modelos._texto_plano(html, t["previa"])}
 
 

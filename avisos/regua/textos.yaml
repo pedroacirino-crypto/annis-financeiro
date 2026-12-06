@@ -576,7 +576,7 @@ convite_evento:
   aprovado: false
   faixa: "Annis em SP · Mercado do Bem"
   # O banner 4x5 do evento abre o e-mail (Pedro, 06/12); data, horários e endereço já estão nele.
-  cartaz: "https://cdn.shopify.com/s/files/1/0717/0005/4051/files/annis-mercado-do-bem-convite-4x5.jpg?v=1796572132"
+  cartaz: "https://cdn.shopify.com/s/files/1/0717/0005/4051/files/annis-mercado-do-bem-convite-4x5-v2.jpg?v=1796572603"
   mapa: "https://www.google.com/maps/search/?api=1&query=Galeria+Conjunto+Zarvos+Av.+S%C3%A3o+Lu%C3%ADs+258+S%C3%A3o+Paulo"
   rotulo_quando: "Quando"
   quando:
@@ -593,7 +593,7 @@ convite_evento:
     - "Comprou no estande? Você leva também um cupom de 10% para a próxima compra no site."
   botao_mapa: "Ver como chegar"
   rotulo_novas: "Vai estar lá"
-  botao_novas: "Ou conheça a coleção no site"
+  botao_novas: "Conheça a coleção no site"
   link_novas: "https://annis.store/collections/shop?sort_by=created-descending"
   sair: "Não quero mais receber e-mails da Annis"
   c1:
