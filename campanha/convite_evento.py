@@ -82,7 +82,6 @@ PAPEL, VERMELHO, PRETO, LINHA_CARTAZ = "#ebe3d0", "#b4323b", "#161412", "#cfc2aa
 
 
 def _cores_do_cartaz(html: str) -> str:
-    html = html.replace(f"background:{B.MARROM};color:{B.CREME}", f"background:{VERMELHO};color:{PAPEL}", 1)  # faixa
     for velho, novo in ((B.CREME, PAPEL), (B.FUNDO, PAPEL), (B.MARROM, PRETO), (B.LINHA, LINHA_CARTAZ), (B.TINTA, PRETO)):
         html = html.replace(velho, novo).replace(velho.upper(), novo)
     return html
@@ -94,8 +93,8 @@ def montar(qual: str, nome: str, novas: list = None) -> dict:
     T = modelos.textos()
     g, d = T["geral"], T["convite_evento"]
     t = modelos._preencher(d[qual], {"virgula_nome": f", {nome}" if nome else ""})
-    linhas = [B.faixa(d["faixa"]),
-              DV._foto_abertura({"img": d["cartaz"], "link": d["mapa"], "alt": "Annis em SP no Mercado do Bem, 12 e 13 de dezembro"}),
+    # Sem a faixa do topo (Pedro, 06/12: ficava feia sobre o banner); o e-mail abre direto no banner.
+    linhas = [DV._foto_abertura({"img": d["cartaz"], "link": d["mapa"], "alt": "Annis em SP no Mercado do Bem, 12 e 13 de dezembro"}),
               B.texto(t["texto"], t["eyebrow"], t["titulo"]),
               _bloco(d["rotulo_estande"], d["estande"]),
               B.botao(d["botao_mapa"], d["mapa"]),

@@ -587,7 +587,7 @@ convite_evento:
     - "Galeria Conjunto Zarvos"
     - "Av. São Luís, 258, República, São Paulo"
     - "Entrada gratuita"
-  rotulo_estande: "No estande"
+  rotulo_estande: "Condições especiais no estande"
   estande:
     - "Deixe seu contato e ganhe 10% de cashback na sua primeira compra no site."
     - "Comprou no estande? Você leva também um cupom de 10% para a próxima compra no site."
@@ -599,11 +599,11 @@ convite_evento:
   c1:
     assunto: "A Annis vai estar em São Paulo, nos dias 12 e 13"
     previa: "Mercado do Bem, Galeria Conjunto Zarvos. Venha ver e provar a coleção de perto."
-    eyebrow: "Sábado e domingo, 12 e 13/12"
-    titulo: "Vem nos ver em São Paulo"
+    # O texto não repete o banner (data, horários e endereço já estão nele; Pedro, 06/12).
+    eyebrow: ""
+    titulo: "Pela primeira vez em São Paulo"
     texto:
-      - "Oi{virgula_nome}. A Annis vai estar no Mercado do Bem, na Galeria Conjunto Zarvos, com a coleção para você ver, tocar e provar de perto."
-      - "Sábado das 12h às 20h e domingo das 10h às 18h. A entrada é gratuita."
+      - "Oi{virgula_nome}. Vamos levar toda a nossa coleção para você ver e provar de perto."
   c2:
     assunto: "É amanhã: a Annis no Mercado do Bem"
     previa: "Sábado das 12h às 20h e domingo das 10h às 18h, na Galeria Conjunto Zarvos."
