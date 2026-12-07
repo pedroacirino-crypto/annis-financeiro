@@ -35,14 +35,16 @@ alter table campanha.influ_convites add column if not exists colecao text;
 -- validar nem gravar nada, então nunca vira pedido e o link pode ser testado de novo.
 alter table campanha.influ_convites add column if not exists teste boolean not null default false;
 
--- O que a página precisa para abrir: nome, N e peças. Link cancelado ou já usado
--- devolve só o estado, sem as peças.
+-- O que a página precisa para abrir: nome, N e peças. Link cancelado devolve só
+-- o estado; link já usado devolve também a escolha, para ela ver sem mudar.
 create or replace function site.influ_convite(token text) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select case
     when c.id is null then jsonb_build_object('ok', false, 'erro', 'link')
     when c.cancelado_em is not null then jsonb_build_object('ok', false, 'erro', 'cancelado')
-    when c.enviado_em is not null then jsonb_build_object('ok', false, 'erro', 'enviado', 'nome', split_part(c.nome, ' ', 1), 'colecao', c.colecao)
+    -- Já enviada (07/12, Pedro): ela pode voltar e ver o que escolheu, sem mudar nada.
+    when c.enviado_em is not null then jsonb_build_object('ok', true, 'enviada', true, 'nome', split_part(c.nome, ' ', 1), 'n', c.n,
+                                                          'pecas', c.pecas, 'colecao', c.colecao, 'escolha', c.escolha)
     else jsonb_build_object('ok', true, 'nome', split_part(c.nome, ' ', 1), 'n', c.n, 'pecas', c.pecas, 'colecao', c.colecao)
   end
   from (select 1) x
@@ -124,5 +126,5 @@ grant execute on function site.influ_convite(text), site.influ_enviar(text, json
 select cron.schedule('annis-influenciadoras', '*/5 * * * *', $$
   select avisos.disparar_workflow('influenciadoras.yml', null)
    where exists (select 1 from campanha.influ_convites
-                  where enviado_em is not null and processado_em is null and erro is null and cancelado_em is null)
+                  where enviado_em is not null and processado_em is null and erro is null and cancelado_em is null and not teste)
 $$);

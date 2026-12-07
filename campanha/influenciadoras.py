@@ -134,7 +134,7 @@ def _pegar() -> list:
     with _eng().begin() as con:
         return [dict(r) for r in con.execute(text(
             "update campanha.influ_convites set processando = now() "
-            "where enviado_em is not null and processado_em is null and erro is null and cancelado_em is null "
+            "where enviado_em is not null and processado_em is null and erro is null and cancelado_em is null and not teste "
             "  and (processando is null or processando < now() - interval '10 minutes') "
             "returning *")).mappings()]
 

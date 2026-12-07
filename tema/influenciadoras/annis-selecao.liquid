@@ -117,6 +117,7 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
   .sel-cesta.aberta .sel-cesta__ok { width: 100%; margin-top: 14px; padding: 16px; }
   .sel-cesta.aberta .sel-cesta__msg { margin: 12px 0 0; }
   .sel-cesta.aberta .sel-cesta__fechar { display: block; position: absolute; top: 0; right: 0; background: none; border: 0; color: inherit; font: 12px var(--font-body--family); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; padding: 6px 0; }
+  .sel-cesta:not(.aberta) .sel-cesta__nota { display: none; }
   .sel-fundo { position: fixed; inset: 0; z-index: 999; background: rgba(74,44,15,.25); }
   .sel-fundo[hidden] { display: none; }
 }
@@ -150,6 +151,12 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
 .sel-fim { text-align: center; padding: 80px 22px; max-width: 560px; margin: 0 auto; }
 .sel-fim h2 { font-family: var(--font-heading--family); font-weight: 300; font-size: 38px; line-height: 1.12; margin: 0 0 14px; }
 .sel-fim p { opacity: .8; margin: 0 0 10px; }
+.sel-fim__logo { display: block; margin: 0 auto 44px; width: 146px; height: auto; }
+.sel-fim__ver { display: inline-block; margin-top: 26px; color: inherit; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; text-decoration: underline; text-underline-offset: 4px; }
+/* Depois de enviada: dá para ver, não dá para mudar. */
+.sel-escolhida { display: inline-block; font: 12px var(--font-body--family); letter-spacing: .04em; color: var(--sel-papel); background: var(--sel-marrom); padding: 9px 12px; }
+.sel-cesta__nota { font-size: 13px; line-height: 1.45; opacity: .8; margin: 14px 0 0; }
+.sel-cesta__nota[hidden], .sel-cesta .sel-cesta__ok[hidden] { display: none; }
 </style>
 
 <div class="sel-fundo" id="sel-fundo" hidden></div>
@@ -164,6 +171,7 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
   <button type="button" class="sel-cesta__mini" id="sel-mini" aria-label="Ver sua seleção"></button>
   <ul class="sel-cesta__vagas" id="sel-vagas"></ul>
   <button class="button sel-cesta__ok" type="button" id="sel-continuar">Continuar</button>
+  <p class="sel-cesta__nota" id="sel-nota" hidden>Seleção enviada. Você recebe por e-mail a confirmação e, quando as peças saírem daqui, o código de rastreio.</p>
 </aside>
 
 <div class="sel-painel" id="sel-p-dados" role="dialog" aria-modal="true">
@@ -201,7 +209,7 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
   var q = new URLSearchParams(location.search);
   var token = q.get("c") || sessionStorage.getItem("selecao_token") || "";
   if (token) sessionStorage.setItem("selecao_token", token);
-  var conv = null, sel = [], produtos = {}, novo = null, msgTimer = null;
+  var conv = null, sel = [], produtos = {}, novo = null, msgTimer = null, enviada = false;
   function $(id) { return document.getElementById(id); }
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function rpc(f, corpo) {
@@ -229,8 +237,18 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
     document.documentElement.style.overflow = id ? "hidden" : "";
     if (id) $(id).scrollTop = 0;
   }
-  function fim(titulo, textos) {
-    $("sel-fim").innerHTML = "<h2>" + esc(titulo) + "</h2>" + textos.map(function (t) { return "<p>" + esc(t) + "</p>"; }).join("");
+  function logo() {
+    var i = document.querySelector("header .header-logo__image");
+    var src = (i && i.getAttribute("src")) || "//annis.store/cdn/shop/files/Artboard_1_copy_6.png?v=1750212006";
+    return '<img class="sel-fim__logo" src="' + esc(src.replace(/height=\d+/, "height=96")) + '" alt="Annis">';
+  }
+  function fim(titulo, textos, ver) {
+    $("sel-fim").innerHTML = logo() + "<h2>" + esc(titulo) + "</h2>" + textos.map(function (t) { return "<p>" + esc(t) + "</p>"; }).join("") +
+      (ver ? '<a class="sel-fim__ver" id="sel-ver" href="' + esc(urlColecao()) + '">Ver minha seleção</a>' : "");
+    if (ver) $("sel-ver").onclick = function (e) {
+      if (modo !== "collection") return;
+      e.preventDefault(); $("sel-cesta").hidden = false; document.body.classList.add("sel-ativo"); cesta(); arrumar(); abrir(null); window.scrollTo(0, 0);
+    };
     $("sel-cesta").hidden = true; document.body.classList.remove("sel-ativo"); abrir("sel-p-fim");
   }
 
@@ -274,7 +292,7 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
     clearTimeout(msgTimer); msgTimer = setTimeout(function () { m.hidden = true; }, 5000);
   }
   function escolher(h, v) {
-    var p = produtos[h]; if (!p || !v) return;
+    var p = produtos[h]; if (enviada || !p || !v) return;
     var i = sel.findIndex(function (x) { return x.handle === h; });
     if (i > -1 && String(sel[i].variante_id) === String(v.id)) { sel.splice(i, 1); novo = null; }
     else {
@@ -288,25 +306,28 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
     $("sel-msg").hidden = true;
     salvar(); cesta(); arrumar();
   }
-  function tirar(k) { sel.splice(k, 1); novo = null; salvar(); cesta(); arrumar(); }
+  function tirar(k) { if (enviada) return; sel.splice(k, 1); novo = null; salvar(); cesta(); arrumar(); }
 
   // ── Sua seleção: as N vagas ─────────────────────────────────────────────
   function cesta() {
     var falta = conv.n - sel.length;
-    $("sel-conta").textContent = sel.length + " de " + pecasTxt(conv.n) + (falta > 0 && sel.length ? " · pode escolher mais " + falta : "");
+    $("sel-conta").textContent = enviada ? pecasTxt(sel.length) + " · enviada"
+      : sel.length + " de " + pecasTxt(conv.n) + (falta > 0 && sel.length ? " · pode escolher mais " + falta : "");
+    $("sel-continuar").hidden = enviada; $("sel-nota").hidden = !enviada;
+    var it = document.querySelector(".sel-intro"); if (it && it.textContent !== intro()) it.textContent = intro();
     var vagas = "";
-    for (var k = 0; k < conv.n; k++) {
+    for (var k = 0; k < (enviada ? sel.length : conv.n); k++) {
       var s = sel[k];
       vagas += s
         ? '<li class="sel-vaga' + (s.handle === novo ? " novo" : "") + '"><img src="' + esc(img(s.foto, 160)) + '" alt=""><div><div class="t">' + esc(s.titulo) +
-          '</div><div class="s">Tamanho ' + esc(s.tamanho) + '</div></div><button type="button" data-k="' + k + '" aria-label="Tirar ' + esc(s.titulo) + '">&times;</button></li>'
+          '</div><div class="s">Tamanho ' + esc(s.tamanho) + '</div></div>' + (enviada ? "<span></span>" : '<button type="button" data-k="' + k + '" aria-label="Tirar ' + esc(s.titulo) + '">&times;</button>') + "</li>"
         : '<li class="sel-vaga"><span class="sel-vazia"></span><div class="livre">Vaga livre</div><span></span></li>';
     }
     $("sel-vagas").innerHTML = vagas;
     $("sel-vagas").querySelectorAll("button[data-k]").forEach(function (b) { b.onclick = function () { tirar(+b.dataset.k); }; });
     var mini = "";
-    for (var j = 0; j < conv.n; j++) mini += sel[j] ? '<img src="' + esc(img(sel[j].foto, 80)) + '" alt="">' : "<i></i>";
-    $("sel-mini").innerHTML = mini + "<span>" + sel.length + " de " + conv.n + "</span>";
+    for (var j = 0; j < (enviada ? sel.length : conv.n); j++) mini += sel[j] ? '<img src="' + esc(img(sel[j].foto, 80)) + '" alt="">' : "<i></i>";
+    $("sel-mini").innerHTML = mini + "<span>" + (enviada ? "Seleção enviada" : sel.length + " de " + conv.n) + "</span>";
     $("sel-continuar").disabled = sel.length === 0;
     $("sel-cesta").hidden = false; document.body.classList.add("sel-ativo");
     novo = null;
@@ -344,7 +365,8 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
       var s = sel.filter(function (x) { return x.handle === h; })[0];
       var vs = p.variants || [];
       var html;
-      if (!vs.some(function (v) { return v.available; }) && !s) html = '<span class="sel-esgotada">Esgotada</span>';
+      if (enviada) html = s ? '<span class="sel-escolhida">Escolhida' + (unico(p) ? "" : " · Tamanho " + esc(s.tamanho)) + "</span>" : "";
+      else if (!vs.some(function (v) { return v.available; }) && !s) html = '<span class="sel-esgotada">Esgotada</span>';
       else if (unico(p)) html = '<button type="button" data-v="' + vs[0].id + '" class="sel-unico' + (s ? " sel" : "") + '">' + (s ? "Escolhida" : "Escolher") + "</button>";
       else html = vs.map(function (v) {
         var marcado = s && String(s.variante_id) === String(v.id);
@@ -383,7 +405,8 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
     var b = bloco.querySelector("button"), av = bloco.querySelector(".sel-aviso");
     var v = varianteAtual(), ja = sel.filter(function (x) { return x.handle === handleAtual; })[0];
     var txt, des = false, msg = "", tirarIt = false;
-    if (ja && v && String(v.id) === String(ja.variante_id)) { txt = "Tirar da seleção"; tirarIt = true; }
+    if (enviada) { txt = ja ? "Na sua seleção · Tamanho " + ja.tamanho : "Seleção enviada"; des = true; }
+    else if (ja && v && String(v.id) === String(ja.variante_id)) { txt = "Tirar da seleção"; tirarIt = true; }
     else if (!v) { txt = "Escolha o tamanho"; des = true; }
     else if (!v.available) { txt = "Esgotado neste tamanho"; des = true; }
     else if (ja) { txt = "Trocar para o tamanho " + tamanho(v); }
@@ -422,8 +445,11 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
     rpc("influ_enviar", { token: token, escolha: escolha, dados: dados }).then(function (r) {
       if (r.ok) {
         try { localStorage.removeItem("selecao:" + token); } catch (e) {}
+        // Convite de teste não grava nada no banco: o congelamento fica só nesta aba.
+        if (r.teste) try { sessionStorage.setItem("selecao_enviada:" + token, JSON.stringify(sel)); } catch (e) {}
+        enviada = true;
         fim("Recebemos sua seleção, " + r.nome, ["Suas peças vão ser separadas com carinho no nosso ateliê.",
-          "Você recebe por e-mail a confirmação e, quando elas saírem daqui, o código de rastreio."]);
+          "Você recebe por e-mail a confirmação e, quando elas saírem daqui, o código de rastreio."], true);
         return;
       }
       b.disabled = false; b.textContent = "Enviar minha seleção";
@@ -436,6 +462,10 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
   };
 
   // Coleção: "Pedro, uma seleção para você" e quantas peças ela pode escolher.
+  function intro() {
+    return enviada ? "Sua seleção foi enviada. Aqui estão as peças que você escolheu."
+      : "Separamos estas peças pensando em você. Escolha até " + pecasTxt(conv.n) + ", com o seu tamanho.";
+  }
   function titulo() {
     var bloco = document.querySelector('.shopify-section[id$="__section"] .text-block');
     if (bloco) {
@@ -443,7 +473,7 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
       alvo.textContent = conv.nome + ", uma seleção para você";
       if (!document.querySelector(".sel-intro")) {
         var p = document.createElement("p"); p.className = "sel-intro";
-        p.textContent = "Separamos estas peças pensando em você. Escolha até " + pecasTxt(conv.n) + ", com o seu tamanho.";
+        p.textContent = intro();
         bloco.appendChild(p);  // dentro do bloco do título: o vão entre blocos da seção é grande
       }
     }
@@ -465,8 +495,15 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
     if (modo === "collection") titulo();
     var antes = ler();
     var alvos = modo === "collection" ? conv.pecas.map(function (p) { return p.handle; }) : (permitida(handleAtual) ? [handleAtual] : []);
+    (conv.escolha || []).forEach(function (i) { if (alvos.indexOf(i.handle) < 0) alvos.push(i.handle); });
     return Promise.all(alvos.map(produto)).then(function () {
-      sel = antes.slice(0, conv.n).filter(function (s) { return permitida(s.handle); });
+      var teste = null; try { teste = JSON.parse(sessionStorage.getItem("selecao_enviada:" + token) || "null"); } catch (e) {}
+      if (conv.enviada) {
+        enviada = true;
+        sel = (conv.escolha || []).map(function (i) { var p = produtos[i.handle];
+          return { handle: i.handle, variante_id: String(i.variante_id), titulo: (p && p.title) || i.titulo, tamanho: i.tamanho, foto: p ? foto(p) : "" }; });
+      } else if (teste) { enviada = true; sel = teste; }
+      else sel = antes.slice(0, conv.n).filter(function (s) { return permitida(s.handle); });
       if (modo === "product") { var l = $("sel-pecas"); l.href = urlColecao(); l.hidden = false; }
       cesta(); arrumar();
     });
@@ -474,7 +511,7 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
 
   // Voltar pelo navegador devolve a página guardada na memória, com a seleção antiga: relê ao reaparecer.
   function reler() {
-    if (!conv) return;
+    if (!conv || enviada) return;
     sel = ler().slice(0, conv.n).filter(function (s) { return permitida(s.handle); });
     cesta(); arrumar();
   }
