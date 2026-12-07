@@ -31,6 +31,9 @@ create table if not exists campanha.influ_convites (
 -- Coleção oculta da influenciadora (template collection.selecao), 07/12: a página
 -- é a mesma da sale, só sem preço (Pedro).
 alter table campanha.influ_convites add column if not exists colecao text;
+-- Convite de teste (prévia do Pedro), 07/12: o envio mostra a tela final sem
+-- validar nem gravar nada, então nunca vira pedido e o link pode ser testado de novo.
+alter table campanha.influ_convites add column if not exists teste boolean not null default false;
 
 -- O que a página precisa para abrir: nome, N e peças. Link cancelado ou já usado
 -- devolve só o estado, sem as peças.
@@ -72,6 +75,9 @@ begin
   if exists (select 1 from jsonb_array_elements(influ_enviar.escolha) i
              where not (i ->> 'handle' = any (permitidos)) or coalesce(i ->> 'variante_id', '') !~ '^[0-9]+$') then
     return jsonb_build_object('ok', false, 'erro', 'peca');
+  end if;
+  if c.teste then
+    return jsonb_build_object('ok', true, 'nome', split_part(c.nome, ' ', 1), 'teste', true);
   end if;
 
   foreach campo in array array['nome', 'email', 'telefone', 'cpf', 'cep', 'rua', 'numero', 'complemento', 'bairro', 'cidade', 'uf'] loop
