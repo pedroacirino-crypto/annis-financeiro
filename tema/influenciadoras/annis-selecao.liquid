@@ -14,7 +14,7 @@
   - na peça, põe "Adicionar à seleção" no lugar de "Adicionar ao carrinho",
     até N peças, com o aviso quando chega em N;
   - no topo fica só o logo, que leva de volta para a seleção dela (Pedro: sem
-    menu, sem carrinho, sem a faixa do frete grátis); na coleção, o título
+    menu, sem carrinho; a faixa marrom fica, sem o texto do frete grátis); na coleção, o título
     chama pelo nome e diz quantas peças ela pode escolher;
   - barra fixa "X de N peças escolhidas", a seleção e o formulário de entrega,
     que grava por site.influ_enviar (campanha/influenciadoras.sql).
@@ -27,14 +27,15 @@
 product-price, .price, .annis-pagamento, .annis-parcelas, .annis-parcela, .annis-fale, quick-add-component, .quick-add,
 .buy-buttons-block, .shopify-payment-button, .facets__item:has(input[name^="filter.v.price"]),
 .product-badges__badge:not(.sel-ok) { display: none !important; }
-/* Topo: só o logo, que volta para a seleção. */
-.shopify-section-group-header-group[id*="announcement"], header.header-section .menu-list, header.header-section .menu-drawer-container,
+/* Topo: a faixa marrom sem texto e só o logo, que volta para a seleção. */
+.shopify-section-group-header-group[id*="announcement"] .announcement-bar * { visibility: hidden !important; pointer-events: none !important; }
+header.header-section .menu-list, header.header-section .menu-drawer-container,
 header.header-section search-button, header.header-section .search-action, header.header-section .header-actions,
 header.header-section .account-popover, header.header-section cart-icon, header.header-section .header-actions__action,
 header.header-section .account-button, header.header-section [class*="account"] { display: none !important; }
 /* Título da coleção: espera o nome dela para não piscar "Sua seleção". */
 body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility: hidden; }
-.sel-intro { text-align: center; max-width: 560px; margin: 10px auto 0; font: 15px/1.5 var(--font-body--family); opacity: .8; padding: 0 16px; }
+.sel-intro { text-align: center; max-width: 560px; margin: 14px auto 0 !important; font: 15px/1.5 var(--font-body--family) !important; letter-spacing: normal !important; text-transform: none !important; opacity: .8; padding: 0 16px; }
 body.sel-ativo { padding-bottom: 80px; }
 .sel-bloco { margin: 6px 0 4px; }
 .sel-bloco .button { width: 100%; }
@@ -318,7 +319,7 @@ body.sel-ativo { padding-bottom: 80px; }
       if (!document.querySelector(".sel-intro")) {
         var p = document.createElement("p"); p.className = "sel-intro";
         p.textContent = "Separamos estas peças pensando em você. Escolha até " + pecasTxt(conv.n) + ", com o seu tamanho.";
-        bloco.insertAdjacentElement("afterend", p);
+        bloco.appendChild(p);  // dentro do bloco do título: o vão entre blocos da seção é grande
       }
     }
     document.body.classList.add("sel-pronto");
