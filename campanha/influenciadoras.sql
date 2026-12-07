@@ -28,6 +28,9 @@ create table if not exists campanha.influ_convites (
   pedido        text,
   erro          text
 );
+-- Coleção oculta da influenciadora (template collection.selecao), 07/12: a página
+-- é a mesma da sale, só sem preço (Pedro).
+alter table campanha.influ_convites add column if not exists colecao text;
 
 -- O que a página precisa para abrir: nome, N e peças. Link cancelado ou já usado
 -- devolve só o estado, sem as peças.
@@ -36,8 +39,8 @@ language sql stable security definer set search_path = '' as $$
   select case
     when c.id is null then jsonb_build_object('ok', false, 'erro', 'link')
     when c.cancelado_em is not null then jsonb_build_object('ok', false, 'erro', 'cancelado')
-    when c.enviado_em is not null then jsonb_build_object('ok', false, 'erro', 'enviado', 'nome', split_part(c.nome, ' ', 1))
-    else jsonb_build_object('ok', true, 'nome', split_part(c.nome, ' ', 1), 'n', c.n, 'pecas', c.pecas)
+    when c.enviado_em is not null then jsonb_build_object('ok', false, 'erro', 'enviado', 'nome', split_part(c.nome, ' ', 1), 'colecao', c.colecao)
+    else jsonb_build_object('ok', true, 'nome', split_part(c.nome, ' ', 1), 'n', c.n, 'pecas', c.pecas, 'colecao', c.colecao)
   end
   from (select 1) x
   left join campanha.influ_convites c on c.token = influ_convite.token;

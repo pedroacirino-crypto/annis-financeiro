@@ -4,7 +4,7 @@
     python campanha/influenciadoras.py listar
     python campanha/influenciadoras.py cancelar <token>
     python campanha/influenciadoras.py processar [--simular]
-    python campanha/influenciadoras.py instalar          página no tema (annis.store/pages/selecao)
+    python campanha/influenciadoras.py instalar          modelos no tema (rodar de novo se mudar a sale ou o produto)
 
 Pedido do Pedro (07/12): cada influenciadora recebe um link só dela com N peças
 para escolher dentre uma lista definida para ela, sem preço e sem pagamento.
@@ -16,6 +16,12 @@ no Telegram e régua pós-compra na versão "presente" (sem falar de compra nem 
 valores, avisos/regua). Por enquanto os convites saem por aqui; depois vira uma
 aba no portal (Pedro: "rodar umas 3 ou 4 aqui antes").
 
+A página é igual à da sale, só sem preço (Pedro, 07/12): cada convite cria uma
+coleção oculta com as peças dela (template collection.selecao, fora da busca e
+do sitemap) e as peças abrem na página de produto do site (product.selecao).
+Os dois templates são cópias dos da loja, feitas pelo "instalar", sem os blocos
+de preço e de compra; o snippet annis-selecao (tema/influenciadoras) faz o resto.
+
 Nota fiscal fica de fora da automação (Pedro, 07/12): é remessa em doação,
 feita à mão na Olist. Por isso o pedido de influenciadora não entra na fila
 de nota (avisos.checar) nem no PDF do dia; etiqueta e rastreio também são à mão.
@@ -23,21 +29,24 @@ de nota (avisos.checar) nem no PDF do dia; etiqueta e rastreio também são à m
 
 import json
 import os
+import re
 import secrets
 import sys
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+import novembro as nv  # noqa: E402
 import nuvem  # noqa: E402
 import shopify_client  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 TAG = "influenciadora"
-LINK = "https://annis.store/pages/selecao?c={}"
+LINK = "https://annis.store/collections/{}?c={}"
 PAGINA = "selecao"
-TEMPLATE_LOCAL = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                              "tema", "influenciadoras", "page.selecao.liquid")
+_PASTA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "tema", "influenciadoras")
 TEMA = "gid://shopify/OnlineStoreTheme/161637400611"  # Atelier publicado
+TITULO_COLECAO = "Sua seleção"
 
 
 def _g(q, v=None):
@@ -71,29 +80,52 @@ def convidar(nome: str, n: int, handles: list, frete: str = "Sedex") -> str:
     if n > len(pecas):
         raise SystemExit(f"N = {n} é maior que a lista ({len(pecas)} peças)")
     token = secrets.token_urlsafe(9)
+    colecao = _criar_colecao(handles)
     with _eng().begin() as con:
-        con.execute(text("insert into campanha.influ_convites (token, nome, n, pecas, frete) "
-                         "values (:t, :nome, :n, cast(:p as jsonb), :f)"),
-                    {"t": token, "nome": nome, "n": n, "p": json.dumps(pecas, ensure_ascii=False), "f": frete})
-    link = LINK.format(token)
+        con.execute(text("insert into campanha.influ_convites (token, nome, n, pecas, frete, colecao) "
+                         "values (:t, :nome, :n, cast(:p as jsonb), :f, :c)"),
+                    {"t": token, "nome": nome, "n": n, "p": json.dumps(pecas, ensure_ascii=False), "f": frete, "c": colecao})
+    link = LINK.format(colecao, token)
     print(f"{nome}: {n} de {len(pecas)} peças, frete {frete}\n{link}")
     return link
+
+
+def _criar_colecao(handles: list) -> str:
+    """Coleção manual com as peças do convite, na ordem dada, publicada na loja mas
+    fora da busca e do sitemap (seo.hidden). O endereço não dá para adivinhar."""
+    ids = [_g('query($h:String!){productByHandle(handle:$h){id}}', {"h": h})["productByHandle"]["id"] for h in handles]
+    handle = "selecao-" + secrets.token_hex(4)
+    c = _erros(_g('mutation($c:CollectionInput!){collectionCreate(input:$c){collection{id handle} userErrors{field message}}}',
+                  {"c": {"title": TITULO_COLECAO, "handle": handle, "templateSuffix": "selecao", "sortOrder": "MANUAL",
+                         "products": ids, "seo": {"title": TITULO_COLECAO},
+                         "metafields": [{"namespace": "seo", "key": "hidden", "type": "number_integer", "value": "1"}]}}),
+               "collectionCreate")["collection"]
+    _erros(_g(nv._PUBLICA, {"id": c["id"], "p": [{"publicationId": nv._publicacao()}]}), "publishablePublish")
+    return c["handle"]
+
+
+def _despublicar(handle: str) -> None:
+    c = _g('query($h:String!){collectionByHandle(handle:$h){id}}', {"h": handle})["collectionByHandle"]
+    if c:
+        _erros(_g(nv._DESPUBLICA, {"id": c["id"], "p": [{"publicationId": nv._publicacao()}]}), "publishableUnpublish")
 
 
 def listar() -> None:
     with _eng().connect() as con:
         for r in con.execute(text("select token, nome, n, jsonb_array_length(pecas) total, criado_em, cancelado_em, "
-                                  "enviado_em, processado_em, pedido, erro from campanha.influ_convites order by id")).mappings():
+                                  "enviado_em, processado_em, pedido, erro, colecao from campanha.influ_convites order by id")).mappings():
             estado = ("cancelado" if r["cancelado_em"] else f"pedido {r['pedido']}" if r["pedido"]
                       else f"ERRO: {r['erro']}" if r["erro"] else "enviado, aguardando" if r["enviado_em"] else "aberto")
-            print(f"{r['nome']:24} {r['n']} de {r['total']:2}  {r['criado_em']:%d/%m}  {estado:28} {LINK.format(r['token'])}")
+            print(f"{r['nome']:24} {r['n']} de {r['total']:2}  {r['criado_em']:%d/%m}  {estado:28} {LINK.format(r['colecao'], r['token'])}")
 
 
 def cancelar(token: str) -> None:
     with _eng().begin() as con:
-        n = con.execute(text("update campanha.influ_convites set cancelado_em = now() "
-                             "where token = :t and enviado_em is null and cancelado_em is null"), {"t": token}).rowcount
-    print("cancelado" if n else "nada a cancelar (link não existe, já foi enviado ou já estava cancelado)")
+        r = con.execute(text("update campanha.influ_convites set cancelado_em = now() "
+                             "where token = :t and enviado_em is null and cancelado_em is null returning colecao"), {"t": token}).first()
+    if r and r.colecao:
+        _despublicar(r.colecao)
+    print("cancelado" if r else "nada a cancelar (link não existe, já foi enviado ou já estava cancelado)")
 
 
 # ── pedido na Shopify ────────────────────────────────────────────────────────
@@ -181,26 +213,66 @@ def _pendentes() -> list:
             "and erro is null and cancelado_em is null")).mappings()]
 
 
-# ── página no tema ───────────────────────────────────────────────────────────
+# ── modelos no tema ──────────────────────────────────────────────────────────
+
+def _json_tema(arquivo: str) -> dict:
+    corpo = nv._arquivo_tema(arquivo)
+    return json.loads(re.sub(r"^\s*/\*.*?\*/", "", corpo, flags=re.S))
+
+
+def _secao_selecao() -> dict:
+    return {"type": "custom-liquid", "settings": {"custom_liquid": "{% render 'annis-selecao' %}"}}
+
+
+def _sem_blocos(blocos: dict, tipos: set) -> None:
+    """Tira, em qualquer nível, os blocos destes tipos (e da ordem)."""
+    for k in [k for k, b in blocos.items() if b.get("type") in tipos]:
+        del blocos[k]
+    for b in blocos.values():
+        _sem_blocos(b.get("blocks", {}), tipos)
+        if "block_order" in b:
+            b["block_order"] = [k for k in b["block_order"] if k in b.get("blocks", {})]
+
+
+def _colecao_selecao() -> dict:
+    """A coleção da sale (collection.json), sem o preço nos cards."""
+    t = _json_tema("templates/collection.json")
+    for sec in t["sections"].values():
+        _sem_blocos(sec.get("blocks", {}), {"price"})
+        if "block_order" in sec:
+            sec["block_order"] = [k for k in sec["block_order"] if k in sec.get("blocks", {})]
+    t["sections"]["annis_selecao"] = _secao_selecao()
+    t["order"].append("annis_selecao")
+    return t
+
+
+def _produto_selecao() -> dict:
+    """A página de produto (product.json), sem preço, sem compra, sem "combina com"
+    e sem recomendações. Ficam fotos, nome, tamanhos, descrição e guia de medidas."""
+    t = _json_tema("templates/product.json")
+    _sem_blocos(t["sections"]["main"]["blocks"], {"price", "buy-buttons"})
+    fora = [k for k, s in t["sections"].items()
+            if s["type"] == "product-recommendations" or "combina_com" in s.get("settings", {}).get("custom_liquid", "")]
+    for k in fora:
+        del t["sections"][k]
+    t["order"] = [k for k in t["order"] if k not in fora]
+    t["sections"]["annis_selecao"] = _secao_selecao()
+    t["order"].append("annis_selecao")
+    return t
+
 
 def instalar() -> None:
-    corpo = open(TEMPLATE_LOCAL, encoding="utf-8").read()
+    def ler(nome):
+        return open(os.path.join(_PASTA, nome), encoding="utf-8").read()
+    arquivos = {
+        "snippets/annis-selecao.liquid": ler("annis-selecao.liquid"),
+        "templates/collection.selecao.json": json.dumps(_colecao_selecao(), ensure_ascii=False, indent=2),
+        "templates/product.selecao.json": json.dumps(_produto_selecao(), ensure_ascii=False, indent=2),
+        "templates/page.selecao.liquid": ler("page.selecao.liquid"),
+    }
     _erros(_g('mutation($t:ID!,$f:[OnlineStoreThemeFilesUpsertFileInput!]!){themeFilesUpsert(themeId:$t, files:$f){userErrors{filename message}}}',
-              {"t": TEMA, "f": [{"filename": "templates/page.selecao.liquid", "body": {"type": "TEXT", "value": corpo}}]}), "themeFilesUpsert")
-    print("template gravado no tema")
-    pag = _g('query($q:String!){pages(first:1, query:$q){nodes{id handle templateSuffix isPublished}}}',
-             {"q": f"handle:{PAGINA}"})["pages"]["nodes"]
-    if not pag:
-        _erros(_g('mutation($p:PageCreateInput!){pageCreate(page:$p){page{id} userErrors{message}}}',
-                  {"p": {"title": "Sua seleção Annis", "handle": PAGINA, "templateSuffix": "selecao", "isPublished": True,
-                         "body": ""}}), "pageCreate")
-        print(f"página criada: annis.store/pages/{PAGINA}")
-    elif pag[0]["templateSuffix"] != "selecao" or not pag[0]["isPublished"]:
-        _erros(_g('mutation($id:ID!,$p:PageUpdateInput!){pageUpdate(id:$id, page:$p){userErrors{message}}}',
-                  {"id": pag[0]["id"], "p": {"templateSuffix": "selecao", "isPublished": True}}), "pageUpdate")
-        print("página ajustada")
-    else:
-        print("página já existia")
+              {"t": TEMA, "f": [{"filename": k, "body": {"type": "TEXT", "value": v}} for k, v in arquivos.items()]}), "themeFilesUpsert")
+    print("tema:", ", ".join(arquivos))
 
 
 if __name__ == "__main__":

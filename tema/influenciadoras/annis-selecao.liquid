@@ -1,0 +1,315 @@
+{%- comment -%}
+  Seleção de influenciadoras, 07/12/2026 (snippets/annis-selecao.liquid).
+
+  Pedro: a página da seleção é igual à da sale, só sem preço; a página da peça
+  é igual à de produto do site, só sem preço. Por isso cada influenciadora tem
+  uma coleção oculta (template collection.selecao) e as peças abrem no template
+  product.selecao (?view=selecao), os dois copiados dos templates da loja por
+  campanha/influenciadoras.py instalar. Este snippet vai numa seção "Liquid
+  personalizado" dos dois e faz o resto:
+  - tira preço, parcelamento, etiqueta de desconto, compra rápida, filtro e
+    ordenação por preço (o que o template não tirou e o que volta quando o
+    tema redesenha a peça ao trocar o tamanho);
+  - leva o link (?c=<token>) para as páginas das peças;
+  - na peça, põe "Adicionar à seleção" no lugar de "Adicionar ao carrinho",
+    até N peças, com o aviso quando chega em N;
+  - barra fixa "X de N peças escolhidas", a seleção e o formulário de entrega,
+    que grava por site.influ_enviar (campanha/influenciadoras.sql).
+  A seleção fica no aparelho (localStorage "selecao:<token>") até o envio.
+{%- endcomment -%}
+<div id="sel-raiz" hidden data-modo="{{ template.name }}" data-handle="{{ product.handle }}" data-colecao="{{ collection.handle }}"></div>
+{%- raw -%}
+<style>
+/* Preço e compra: nada disso aparece na seleção. */
+product-price, .price, .annis-pagamento, .annis-parcelas, .annis-parcela, .annis-fale, quick-add-component, .quick-add,
+.buy-buttons-block, .shopify-payment-button, .facets__item:has(input[name^="filter.v.price"]),
+.product-badges__badge:not(.sel-ok) { display: none !important; }
+body.sel-ativo { padding-bottom: 80px; }
+.sel-bloco { margin: 6px 0 4px; }
+.sel-bloco .button { width: 100%; }
+.sel-bloco .button[disabled] { opacity: .5; cursor: default; }
+.sel-aviso { background: #f5e8da; color: #4a2c0f; padding: 12px 14px; font-size: 13.5px; line-height: 1.45; margin: 0 0 10px; }
+.sel-marca { position: absolute; left: 8px; bottom: 8px; z-index: 3; background: #68380a; color: #fff6f0; font: 500 10.5px/1 var(--font-body--family); letter-spacing: .1em; text-transform: uppercase; padding: 6px 9px; pointer-events: none; }
+.sel-barra { position: fixed; left: 0; right: 0; bottom: 0; z-index: 60; background: #4a2c0f; color: #fff6f0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); font: 14px/1.3 var(--font-body--family); }
+.sel-barra b { font-weight: 500; }
+.sel-barra a { color: #fff6f0; font-size: 12px; text-decoration: underline; margin-right: 14px; }
+.sel-barra button { background: #fff6f0; color: #4a2c0f; border: 0; padding: 12px 18px; font: 12px var(--font-body--family); text-transform: uppercase; letter-spacing: .06em; cursor: pointer; }
+.sel-painel { position: fixed; inset: 0; z-index: 70; background: #fff6f0; color: #4a2c0f; overflow-y: auto; display: none; font-family: var(--font-body--family); }
+.sel-painel.aberto { display: block; }
+.sel-topo { position: sticky; top: 0; display: flex; justify-content: space-between; align-items: center; padding: 14px 16px; background: #fff6f0; border-bottom: 1px solid rgba(74,44,15,.16); z-index: 2; }
+.sel-topo button { background: none; border: 0; font: 12px var(--font-body--family); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; padding: 6px 0; color: inherit; }
+.sel-topo span { font-size: 13px; opacity: .7; }
+.sel-corpo { max-width: 620px; margin: 0 auto; padding: 8px 16px 48px; }
+.sel-corpo h2 { font-family: var(--font-heading--family); font-weight: 300; font-size: 32px; line-height: 1.15; margin: 22px 0 6px; }
+.sel-sub { opacity: .75; margin: 0 0 12px; font-size: 14px; }
+.sel-item { display: grid; grid-template-columns: 74px 1fr auto; gap: 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid rgba(74,44,15,.16); }
+.sel-item img { width: 74px; height: 111px; object-fit: cover; background: #f5e8da; display: block; }
+.sel-item .t { font-size: 13px; letter-spacing: .04em; text-transform: uppercase; line-height: 1.35; }
+.sel-item .s { font-size: 13px; opacity: .7; margin-top: 3px; }
+.sel-item button { background: none; border: 0; font-size: 12px; text-decoration: underline; cursor: pointer; padding: 8px 0; color: inherit; opacity: .75; }
+.sel-resumo .sel-item { grid-template-columns: 54px 1fr; padding: 8px 0; border-bottom: 0; }
+.sel-resumo .sel-item img { width: 54px; height: 81px; }
+.sel-resumo { border-top: 1px solid rgba(74,44,15,.16); border-bottom: 1px solid rgba(74,44,15,.16); padding: 6px 0; margin: 10px 0 22px; }
+.sel-vazio { text-align: center; opacity: .7; padding: 36px 0; }
+.sel-corpo .button { width: 100%; margin-top: 18px; background: #68380a; color: #fff6f0; border-color: #68380a; }
+.sel-corpo .button[disabled] { opacity: .5; }
+.sel-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.sel-campo { margin-bottom: 14px; grid-column: span 2; }
+.sel-campo.meio { grid-column: span 1; }
+.sel-campo label { display: block; font-size: 11px; letter-spacing: .1em; text-transform: uppercase; opacity: .75; margin-bottom: 5px; }
+.sel-campo input { width: 100%; border: 1px solid rgba(74,44,15,.25); background: #fff; padding: 12px 13px; font: 16px var(--font-body--family); color: #4a2c0f; border-radius: 0; -webkit-appearance: none; box-sizing: border-box; }
+.sel-campo input:focus { outline: none; border-color: #4a2c0f; }
+.sel-campo.erro input { border-color: #a3261f; }
+.sel-campo .msg { color: #a3261f; font-size: 12px; margin-top: 4px; display: none; }
+.sel-campo.erro .msg { display: block; }
+.sel-geral { color: #a3261f; font-size: 13px; margin: 8px 0 0; min-height: 1em; }
+.sel-fim { text-align: center; padding: 80px 22px; max-width: 560px; margin: 0 auto; }
+.sel-fim h2 { font-family: var(--font-heading--family); font-weight: 300; font-size: 38px; line-height: 1.12; margin: 0 0 14px; }
+.sel-fim p { opacity: .8; margin: 0 0 10px; }
+</style>
+
+<div class="sel-barra" id="sel-barra" hidden>
+  <span><a id="sel-pecas" hidden>&larr; Todas as peças</a><span id="sel-conta"></span></span>
+  <button type="button" id="sel-ver">Ver seleção</button>
+</div>
+
+<div class="sel-painel" id="sel-p-lista" role="dialog" aria-modal="true">
+  <div class="sel-topo"><button type="button" data-sel-fechar>&larr; Continuar escolhendo</button><span data-sel-conta></span></div>
+  <div class="sel-corpo">
+    <h2>Sua seleção</h2>
+    <p class="sel-sub" id="sel-lista-sub"></p>
+    <div id="sel-itens"></div>
+    <button class="button" type="button" id="sel-continuar">Continuar</button>
+  </div>
+</div>
+
+<div class="sel-painel" id="sel-p-dados" role="dialog" aria-modal="true">
+  <div class="sel-topo"><button type="button" id="sel-voltar">&larr; Voltar para a seleção</button><span></span></div>
+  <form class="sel-corpo" id="sel-form" novalidate>
+    <h2>Para onde enviamos</h2>
+    <p class="sel-sub">Confira suas peças e preencha os dados de entrega.</p>
+    <div class="sel-resumo" id="sel-resumo"></div>
+    <div class="sel-campos">
+      <div class="sel-campo" data-c="nome"><label for="f-nome">Nome completo</label><input id="f-nome" autocomplete="name" autocapitalize="words"><div class="msg">Escreva nome e sobrenome.</div></div>
+      <div class="sel-campo" data-c="email"><label for="f-email">E-mail</label><input id="f-email" type="email" inputmode="email" autocomplete="email" autocapitalize="off"><div class="msg">Confira o e-mail.</div></div>
+      <div class="sel-campo meio" data-c="telefone"><label for="f-telefone">WhatsApp</label><input id="f-telefone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="(11) 91234-5678"><div class="msg">Celular com DDD.</div></div>
+      <div class="sel-campo meio" data-c="cpf"><label for="f-cpf">CPF</label><input id="f-cpf" inputmode="numeric" placeholder="000.000.000-00"><div class="msg">Confira o CPF.</div></div>
+      <div class="sel-campo meio" data-c="cep"><label for="f-cep">CEP</label><input id="f-cep" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000"><div class="msg">Confira o CEP.</div></div>
+      <div class="sel-campo meio" data-c="numero"><label for="f-numero">Número</label><input id="f-numero" inputmode="numeric"><div class="msg">Falta o número.</div></div>
+      <div class="sel-campo" data-c="rua"><label for="f-rua">Rua</label><input id="f-rua" autocomplete="address-line1"><div class="msg">Falta a rua.</div></div>
+      <div class="sel-campo" data-c="complemento"><label for="f-complemento">Complemento (opcional)</label><input id="f-complemento" autocomplete="address-line2"></div>
+      <div class="sel-campo" data-c="bairro"><label for="f-bairro">Bairro</label><input id="f-bairro"><div class="msg">Falta o bairro.</div></div>
+      <div class="sel-campo meio" data-c="cidade"><label for="f-cidade">Cidade</label><input id="f-cidade" autocomplete="address-level2"><div class="msg">Falta a cidade.</div></div>
+      <div class="sel-campo meio" data-c="uf"><label for="f-uf">Estado (UF)</label><input id="f-uf" maxlength="2" autocapitalize="characters" autocomplete="address-level1"><div class="msg">Sigla do estado.</div></div>
+    </div>
+    <button class="button" type="submit" id="sel-enviar">Enviar minha seleção</button>
+    <p class="sel-geral" id="sel-geral"></p>
+  </form>
+</div>
+
+<div class="sel-painel" id="sel-p-fim" role="dialog" aria-modal="true"><div class="sel-fim" id="sel-fim"></div></div>
+
+<script>
+(function () {
+  var API = "https://mkgrmljousyvggpxmofj.supabase.co/rest/v1/rpc/";
+  var CHAVE = "sb_publishable_KMXewGoRe3rCgXEhknGzdQ_pP09F1YW";
+  var raiz = document.getElementById("sel-raiz");
+  var modo = raiz.dataset.modo, handleAtual = raiz.dataset.handle;
+  var q = new URLSearchParams(location.search);
+  var token = q.get("c") || sessionStorage.getItem("selecao_token") || "";
+  if (token) sessionStorage.setItem("selecao_token", token);
+  var conv = null, sel = [], prod = null;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+  function rpc(f, corpo) {
+    return fetch(API + f, { method: "POST", headers: { apikey: CHAVE, "Content-Type": "application/json", "Content-Profile": "site" },
+      body: JSON.stringify(corpo) }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  function img(url, w) { if (!url) return ""; url = url.indexOf("//") === 0 ? "https:" + url : url; return url + (url.indexOf("?") > -1 ? "&" : "?") + "width=" + w; }
+  function salvar() { try { localStorage.setItem("selecao:" + token, JSON.stringify(sel)); } catch (e) {} }
+  function ler() { try { return JSON.parse(localStorage.getItem("selecao:" + token) || "[]"); } catch (e) { return []; } }
+  function cheio() { return sel.length >= conv.n; }
+  function pecasTxt(k) { return k === 1 ? "1 peça" : k + " peças"; }
+  function permitida(h) { return conv && conv.pecas.some(function (p) { return p.handle === h; }); }
+  function urlColecao() { return "/collections/" + conv.colecao + "?c=" + encodeURIComponent(token); }
+
+  function abrir(id) {
+    document.querySelectorAll(".sel-painel").forEach(function (p) { p.classList.toggle("aberto", p.id === id); });
+    document.documentElement.style.overflow = id ? "hidden" : "";
+    if (id) $(id).scrollTop = 0;
+  }
+  document.querySelectorAll("[data-sel-fechar]").forEach(function (b) { b.onclick = function () { abrir(null); }; });
+  function fim(titulo, textos) {
+    $("sel-fim").innerHTML = "<h2>" + esc(titulo) + "</h2>" + textos.map(function (t) { return "<p>" + esc(t) + "</p>"; }).join("");
+    $("sel-barra").hidden = true; abrir("sel-p-fim");
+  }
+
+  // ── o que a loja mostra e a seleção não ──────────────────────────────────
+  function arrumar() {
+    // Etiqueta: fica a de esgotado, sai a de desconto.
+    document.querySelectorAll(".product-badges__badge:not(.sel-ok):not(.sel-nao)").forEach(function (b) {
+      b.classList.add(/%|off|sale/i.test(b.textContent) ? "sel-nao" : "sel-ok");
+    });
+    document.querySelectorAll('option[value^="price-"]').forEach(function (o) { o.remove(); });
+    document.querySelectorAll('input[name="sort_by"][value^="price-"]').forEach(function (i) {
+      var l = i.closest("li") || i.parentElement; if (l) l.style.display = "none";
+    });
+    if (!token) return;
+    document.querySelectorAll('a[href*="/products/"]').forEach(function (a) {
+      if (a.dataset.sel === token) return;
+      var u = new URL(a.getAttribute("href"), location.origin);
+      if (u.origin !== location.origin) return;
+      u.pathname = u.pathname.replace(/^\/collections\/[^/]+/, "");
+      u.searchParams.set("view", "selecao"); u.searchParams.set("c", token);
+      a.setAttribute("href", u.pathname + u.search); a.dataset.sel = token;
+    });
+    if (modo === "collection" && conv) marcarCards();
+    if (modo === "product" && conv) botao();
+  }
+  var pendente = false;
+  new MutationObserver(function () {
+    if (pendente) return; pendente = true;
+    requestAnimationFrame(function () { pendente = false; arrumar(); });
+  }).observe(document.body, { childList: true, subtree: true });
+
+  function contar() {
+    var t = sel.length + " de " + conv.n + " peças escolhidas";
+    $("sel-conta").innerHTML = "<b>" + sel.length + " de " + conv.n + "</b> peças escolhidas";
+    document.querySelectorAll("[data-sel-conta]").forEach(function (s) { s.textContent = t; });
+    $("sel-barra").hidden = false; document.body.classList.add("sel-ativo");
+  }
+
+  // ── coleção: marca as peças já escolhidas ───────────────────────────────
+  function marcarCards() {
+    document.querySelectorAll("product-card").forEach(function (c) {
+      var a = c.querySelector('a[href*="/products/"]'); if (!a) return;
+      var h = (a.getAttribute("href").match(/\/products\/([^?#/]+)/) || [])[1];
+      var s = sel.filter(function (x) { return x.handle === h; })[0];
+      var m = c.querySelector(".sel-marca");
+      var txt = s ? "Escolhida · " + s.tamanho : "";
+      if (!txt) { if (m) m.remove(); return; }
+      if (!m) { m = document.createElement("span"); m.className = "sel-marca"; var alvo = c.querySelector(".card-gallery, .product-card__gallery, [class*=gallery]") || c; if (getComputedStyle(alvo).position === "static") alvo.style.position = "relative"; alvo.appendChild(m); }
+      if (m.textContent !== txt) m.textContent = txt;
+    });
+  }
+
+  // ── peça: "Adicionar à seleção" no lugar do carrinho ────────────────────
+  function varianteAtual() {
+    var vs = prod.variants || [];
+    var vp = document.querySelector("variant-picker");
+    if (vp) {
+      var r = vp.querySelector("input[type=radio]:checked[data-variant-id]");
+      if (r) return vs.filter(function (v) { return String(v.id) === r.dataset.variantId; })[0] || null;
+      var vals = [].map.call(vp.querySelectorAll("input[type=radio]:checked, select"), function (i) { return i.value; });
+      var m = vs.filter(function (v) { return vals.length && vals.every(function (x, k) { return v.options[k] === x; }); })[0];
+      if (m) return m;
+    }
+    var id = new URLSearchParams(location.search).get("variant");
+    return vs.filter(function (v) { return String(v.id) === id; })[0] || (vs.length === 1 ? vs[0] : null);
+  }
+  function tamanho(v) { return /default/i.test(v.title) ? "U" : v.title; }
+  function botao() {
+    if (!prod || !permitida(handleAtual)) return;
+    var bloco = $("sel-bloco");
+    if (!bloco) {
+      var ancora = document.querySelector("variant-picker") || document.querySelector(".buy-buttons-block");
+      if (!ancora) return;
+      bloco = document.createElement("div"); bloco.id = "sel-bloco"; bloco.className = "sel-bloco";
+      bloco.innerHTML = '<p class="sel-aviso" hidden></p><button type="button" class="button"></button>';
+      ancora.insertAdjacentElement("afterend", bloco);
+      bloco.querySelector("button").onclick = adicionar;
+    }
+    var b = bloco.querySelector("button"), aviso = bloco.querySelector(".sel-aviso");
+    var v = varianteAtual(), ja = sel.filter(function (x) { return x.handle === handleAtual; })[0];
+    var txt, des = false, av = "";
+    if (ja && v && String(v.id) === String(ja.variante_id)) { txt = "Na sua seleção · " + ja.tamanho; des = true; }
+    else if (!v) { txt = "Escolha o tamanho"; des = true; }
+    else if (!v.available) { txt = "Esgotado neste tamanho"; des = true; }
+    else if (ja) { txt = "Trocar para o tamanho " + tamanho(v); }
+    else if (cheio()) { txt = "Seleção completa"; des = true; av = "Você já escolheu suas " + conv.n + " peças. Para levar esta, tire outra da sua seleção."; }
+    else txt = "Adicionar à seleção";
+    if (b.textContent !== txt) b.textContent = txt;
+    b.disabled = des; aviso.hidden = !av; if (aviso.textContent !== av) aviso.textContent = av;
+  }
+  function adicionar() {
+    var v = varianteAtual(); if (!v || !v.available) return;
+    var foto = (prod.images || []).filter(function (u) { return !/TABELA_MEDIDA|Artboard_1_4b6c8907/i.test(u); })[0] || prod.featured_image || "";
+    var item = { handle: handleAtual, variante_id: String(v.id), titulo: prod.title, tamanho: tamanho(v), foto: foto };
+    var i = sel.findIndex(function (x) { return x.handle === handleAtual; });
+    if (i > -1) sel[i] = item; else { if (cheio()) return; sel.push(item); }
+    salvar(); contar(); botao();
+    if (cheio()) lista("Você escolheu suas " + conv.n + " peças.");
+  }
+  document.addEventListener("change", function (e) { if (e.target.closest && e.target.closest("variant-picker")) setTimeout(botao, 50); });
+
+  // ── seleção e dados ─────────────────────────────────────────────────────
+  function lista(aviso) {
+    var falta = conv.n - sel.length;
+    $("sel-lista-sub").textContent = aviso || (sel.length === 0 ? "Você ainda não escolheu nenhuma peça."
+      : falta > 0 ? "Você pode escolher mais " + pecasTxt(falta) + ", ou seguir com estas." : "Você escolheu suas " + conv.n + " peças.");
+    $("sel-itens").innerHTML = sel.length ? sel.map(function (s, k) {
+      return '<div class="sel-item"><img src="' + esc(img(s.foto, 200)) + '" alt=""><div><div class="t">' + esc(s.titulo) + '</div><div class="s">Tamanho ' + esc(s.tamanho) +
+        '</div></div><button type="button" data-k="' + k + '">Tirar</button></div>'; }).join("") : '<p class="sel-vazio">Abra uma peça para escolher o tamanho.</p>';
+    $("sel-itens").querySelectorAll("button").forEach(function (b) { b.onclick = function () { sel.splice(+b.dataset.k, 1); salvar(); contar(); arrumar(); lista(); }; });
+    $("sel-continuar").disabled = sel.length === 0;
+    abrir("sel-p-lista");
+  }
+  $("sel-ver").onclick = function () { lista(); };
+  $("sel-voltar").onclick = function () { lista(); };
+  $("sel-continuar").onclick = function () {
+    $("sel-resumo").innerHTML = sel.map(function (s) { return '<div class="sel-item"><img src="' + esc(img(s.foto, 160)) + '" alt=""><div><div class="t">' + esc(s.titulo) + '</div><div class="s">Tamanho ' + esc(s.tamanho) + "</div></div></div>"; }).join("");
+    abrir("sel-p-dados");
+  };
+  function so(d) { return (d || "").replace(/\D/g, ""); }
+  $("f-cpf").oninput = function () { var d = so(this.value).slice(0, 11); this.value = d.replace(/^(\d{3})(\d)/, "$1.$2").replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d{1,2})$/, ".$1-$2"); };
+  $("f-telefone").oninput = function () { var d = so(this.value).slice(0, 11); this.value = d.length > 10 ? d.replace(/^(\d{2})(\d{5})(\d{0,4})/, "($1) $2-$3") : d.replace(/^(\d{2})(\d{0,4})(\d{0,4})/, function (m, a, b, c) { return "(" + a + (b ? ") " + b : "") + (c ? "-" + c : ""); }); };
+  $("f-cep").oninput = function () {
+    var d = so(this.value).slice(0, 8); this.value = d.replace(/^(\d{5})(\d)/, "$1-$2");
+    if (d.length === 8) fetch("https://viacep.com.br/ws/" + d + "/json/").then(function (r) { return r.json(); }).then(function (e) {
+      if (e.erro) return; if (e.logradouro) $("f-rua").value = e.logradouro; if (e.bairro) $("f-bairro").value = e.bairro;
+      $("f-cidade").value = e.localidade || ""; $("f-uf").value = e.uf || ""; $("f-numero").focus(); }).catch(function () {});
+  };
+  $("sel-form").onsubmit = function (ev) {
+    ev.preventDefault();
+    document.querySelectorAll(".sel-campo").forEach(function (c) { c.classList.remove("erro"); });
+    $("sel-geral").textContent = "";
+    var dados = {}; ["nome", "email", "telefone", "cpf", "cep", "rua", "numero", "complemento", "bairro", "cidade", "uf"].forEach(function (k) { dados[k] = $("f-" + k).value.trim(); });
+    var b = $("sel-enviar"); b.disabled = true; b.textContent = "Enviando…";
+    var escolha = sel.map(function (s) { return { handle: s.handle, variante_id: String(s.variante_id), titulo: s.titulo, tamanho: s.tamanho }; });
+    rpc("influ_enviar", { token: token, escolha: escolha, dados: dados }).then(function (r) {
+      if (r.ok) {
+        try { localStorage.removeItem("selecao:" + token); } catch (e) {}
+        fim("Recebemos sua seleção, " + r.nome, ["Suas peças vão ser separadas com carinho no nosso ateliê.",
+          "Você recebe por e-mail a confirmação e, quando elas saírem daqui, o código de rastreio."]);
+        return;
+      }
+      b.disabled = false; b.textContent = "Enviar minha seleção";
+      var campo = { endereco: "rua" }[r.erro] || r.erro;
+      var el = document.querySelector('.sel-campo[data-c="' + campo + '"]');
+      if (el) { el.classList.add("erro"); el.querySelector("input").focus(); return; }
+      if (r.erro === "enviado") { fim("Sua seleção já foi enviada", ["Este link vale uma vez. Se precisar mudar algo, fale com a gente."]); return; }
+      $("sel-geral").textContent = { quantidade: "Confira o número de peças da sua seleção.", peca: "Uma das peças não está mais disponível. Volte para a seleção e confira." }[r.erro] || "Não conseguimos enviar. Tente de novo em instantes.";
+    }).catch(function () { b.disabled = false; b.textContent = "Enviar minha seleção"; $("sel-geral").textContent = "Sem conexão. Tente de novo em instantes."; });
+  };
+
+  // ── início ──────────────────────────────────────────────────────────────
+  arrumar();
+  if (!token) { if (modo === "collection") fim("Link incompleto", ["Abra o link exatamente como você recebeu."]); return; }
+  rpc("influ_convite", { token: token }).then(function (r) {
+    if (!r.ok) {
+      if (r.erro === "enviado") fim("Sua seleção já foi enviada", ["Obrigada, " + r.nome + ". Você recebe por e-mail a confirmação e o rastreio."]);
+      else fim("Este link não está mais ativo", ["Se achar que é um engano, fale com a gente."]);
+      return;
+    }
+    conv = r;
+    var antes = ler();
+    var pega = modo === "product" ? fetch("/products/" + encodeURIComponent(handleAtual) + ".js").then(function (x) { return x.json(); }).then(function (j) { prod = j; }) : Promise.resolve();
+    return pega.then(function () {
+      sel = antes.slice(0, conv.n).filter(function (s) { return permitida(s.handle); });
+      if (modo === "product") { var l = $("sel-pecas"); l.href = urlColecao(); l.hidden = false; }
+      contar(); arrumar();
+    });
+  }).catch(function () { fim("Não conseguimos abrir sua seleção", ["Confira sua conexão e recarregue a página."]); });
+})();
+</script>
+{%- endraw -%}
