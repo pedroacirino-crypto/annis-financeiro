@@ -45,9 +45,10 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
 :root { --sel-tinta: #4a2c0f; --sel-marrom: #68380a; --sel-papel: #fff6f0; --sel-creme: #f5e8da; --sel-linha: rgba(74,44,15,.16); }
 
 /* Tamanhos no card */
-.sel-tams { position: relative; z-index: 4; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.sel-tams button { min-width: 38px; height: 34px; padding: 0 10px; background: transparent; border: 1px solid rgba(74,44,15,.28); color: var(--sel-tinta);
+.sel-tams { position: relative; z-index: 4; display: flex; flex-wrap: nowrap; gap: 5px; margin-top: 10px; width: 100%; align-self: stretch; box-sizing: border-box; }
+.sel-tams button { flex: 1 1 0; min-width: 0; max-width: 46px; height: 34px; padding: 0; background: transparent; border: 1px solid rgba(74,44,15,.28); color: var(--sel-tinta);
   font: 12px var(--font-body--family); letter-spacing: .04em; cursor: pointer; transition: background .15s, color .15s, border-color .15s; }
+.sel-tams button.sel-unico { flex: none; max-width: none; padding: 0 18px; }
 .sel-tams button:hover:not(:disabled) { border-color: var(--sel-tinta); }
 .sel-tams button.sel { background: var(--sel-marrom); border-color: var(--sel-marrom); color: var(--sel-papel); }
 .sel-tams button:disabled { opacity: .4; text-decoration: line-through; cursor: default; }
@@ -90,7 +91,8 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
 /* Computador: painel lateral fixo, a página encolhe para o lado. */
 @media (min-width: 1100px) {
   body.sel-ativo { padding-right: 340px; }
-  .sel-cesta { top: 0; right: 0; bottom: 0; width: 340px; border-left: 1px solid var(--sel-linha); padding: 32px 26px 26px; display: flex; flex-direction: column; }
+  body.sel-ativo .shopify-section-group-header-group[id*="announcement"] { margin-right: -340px; z-index: 1001; }
+  .sel-cesta { top: var(--sel-topo, 0px); right: 0; bottom: 0; width: 340px; border-left: 1px solid var(--sel-linha); padding: 32px 26px 26px; display: flex; flex-direction: column; }
   .sel-cesta__vagas { flex: 0 1 auto; }
   .sel-cesta.sacudir { animation: none; }
   .sel-cesta.sacudir .sel-cesta__vagas { animation: sel-sacudir .4s ease; }
@@ -313,6 +315,11 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
     $("sel-cesta").classList.toggle("aberta", sim); $("sel-fundo").hidden = !sim;
     document.documentElement.style.overflow = sim ? "hidden" : "";
   }
+  function topo() {
+    var b = document.querySelector('.shopify-section-group-header-group[id*="announcement"]');
+    $("sel-cesta").style.setProperty("--sel-topo", (b ? Math.max(0, b.getBoundingClientRect().bottom) : 0) + "px");
+  }
+  topo(); addEventListener("scroll", topo, { passive: true }); addEventListener("resize", topo);
   $("sel-mini").onclick = function () { expandir(true); };
   $("sel-fechar").onclick = function () { expandir(false); };
   $("sel-fundo").onclick = function () { expandir(false); };
@@ -338,7 +345,7 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
       var vs = p.variants || [];
       var html;
       if (!vs.some(function (v) { return v.available; }) && !s) html = '<span class="sel-esgotada">Esgotada</span>';
-      else if (unico(p)) html = '<button type="button" data-v="' + vs[0].id + '" class="' + (s ? "sel" : "") + '">' + (s ? "Escolhida" : "Escolher") + "</button>";
+      else if (unico(p)) html = '<button type="button" data-v="' + vs[0].id + '" class="sel-unico' + (s ? " sel" : "") + '">' + (s ? "Escolhida" : "Escolher") + "</button>";
       else html = vs.map(function (v) {
         var marcado = s && String(s.variante_id) === String(v.id);
         return '<button type="button" data-v="' + v.id + '" class="' + (marcado ? "sel" : "") + '"' + (v.available || marcado ? "" : " disabled") +
@@ -395,7 +402,7 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
     $("sel-resumo").innerHTML = sel.map(function (s) { return '<div class="sel-item"><img src="' + esc(img(s.foto, 160)) + '" alt=""><div><div class="t">' + esc(s.titulo) + '</div><div class="s">Tamanho ' + esc(s.tamanho) + "</div></div></div>"; }).join("");
     abrir("sel-p-dados");
   };
-  $("sel-voltar").onclick = function () { abrir(null); };
+  $("sel-voltar").onclick = function () { if (modo === "collection") { abrir(null); window.scrollTo(0, 0); } else location.href = urlColecao(); };
   function so(d) { return (d || "").replace(/\D/g, ""); }
   $("f-cpf").oninput = function () { var d = so(this.value).slice(0, 11); this.value = d.replace(/^(\d{3})(\d)/, "$1.$2").replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d{1,2})$/, ".$1-$2"); };
   $("f-telefone").oninput = function () { var d = so(this.value).slice(0, 11); this.value = d.length > 10 ? d.replace(/^(\d{2})(\d{5})(\d{0,4})/, "($1) $2-$3") : d.replace(/^(\d{2})(\d{0,4})(\d{0,4})/, function (m, a, b, c) { return "(" + a + (b ? ") " + b : "") + (c ? "-" + c : ""); }); };
@@ -464,6 +471,15 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
       cesta(); arrumar();
     });
   }).catch(function () { fim("Não conseguimos abrir sua seleção", ["Confira sua conexão e recarregue a página."]); });
+
+  // Voltar pelo navegador devolve a página guardada na memória, com a seleção antiga: relê ao reaparecer.
+  function reler() {
+    if (!conv) return;
+    sel = ler().slice(0, conv.n).filter(function (s) { return permitida(s.handle); });
+    cesta(); arrumar();
+  }
+  addEventListener("pageshow", function (e) { if (e.persisted) reler(); });
+  addEventListener("storage", function (e) { if (e.key === "selecao:" + token) reler(); });
 })();
 </script>
 {%- endraw -%}
