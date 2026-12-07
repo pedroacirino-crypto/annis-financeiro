@@ -20,6 +20,9 @@ contato@. As regras:
 - Em devolução ao remetente: sem e-mail, só aviso no Telegram ("devolucao").
 - 8: entregue. 9: avaliação, 6 dias depois da entrega.
 - Cancelado: nada depois do cancelamento.
+- Seleção de influenciadora (tag "influenciadora", campanha/influenciadoras.py,
+  07/12/2026): pedido de R$ 0 que nasce confirmado. Mesma sequência, na versão
+  "presente": sem valores, sem pagamento e sem falar de compra (textos _presente).
 
 "pedido" é o nó do pedido da Shopify (ver motor.CONSULTA) com "rastro" por
 código de rastreio ({"prevista", "eventos"}); "cobrancas" é {payment_id: {qr,
@@ -150,9 +153,12 @@ def _prazo_api(servico, cep, postagem):
 def montar_pedido(nome, completo, detalhe, pagarme):
     o, d = completo, detalhe
     criado = local(o["createdAt"])
-    pix = any("PIX" in g for g in o["paymentGatewayNames"])
+    presente = "influenciadora" in (o.get("tags") or [])
+    pix = not presente and any("PIX" in g for g in o["paymentGatewayNames"])
     pagos = [t for t in o["transactions"] if t["status"] == "SUCCESS" and t["kind"] in ("SALE", "CAPTURE")]
     pago = local(pagos[0]["processedAt"]) if pagos else None
+    if presente:  # R$ 0 não tem transação: confirmado na criação
+        pago = pago or criado
     pid = next((t["payment_id"] for t in d["transactions"] if t.get("payment_id")), None)
     cob = pagarme.get(pid, {})
     end = d["shippingAddress"] or {}
@@ -171,6 +177,10 @@ def montar_pedido(nome, completo, detalhe, pagarme):
                       "preco": brl(li["originalTotalSet"]["shopMoney"]["amount"]), "material": material(li["title"]), "dp": dp,
                       "cuidados": modelos.cuidados_da_descricao((lc.get("product") or {}).get("descriptionHtml"))})
     principal = max(itens, key=lambda i: modelos._valor(i["preco"]))
+    if presente:  # sem valores no e-mail; a peça principal já saiu pelo preço
+        itens = sorted(itens, key=lambda i: i is not principal)
+        for i in itens:
+            i["preco"] = ""
     palavra = principal["nome"].split(" ")[0].lower()
     genero = "f" if palavra in FEMININO else "m"
     modelo = re.split(r"\s[-—]\s", principal["nome"])
@@ -193,21 +203,26 @@ def montar_pedido(nome, completo, detalhe, pagarme):
         somas.append(("Desconto Pix (5%)" if so_pix else "Desconto", "-" + brl(desc)))
     total = brl(total_valor)
     pagamento = "Pix" if pix else ("Cartão de crédito" + (f", {cob['parcelas']}x" if cob.get("parcelas") and cob["parcelas"] > 1 else ""))
+    if presente:
+        somas, pagamento = [], ""
     base = {
         "nome": primeiro, "pedido": nome, "genero": genero, "peca": peca, "peca_nome": principal["nome"],
         "itens": itens, "pagamento": pagamento, "servico": frete, "dias_producao": dp, "misto": misto,
         "endereco": [end.get("name", ""), ", ".join(x for x in [end.get("address1"), end.get("address2")] if x),
                      f"{end.get('city', '')}, {end.get('provinceCode', '')} · {end.get('zip', '')}"],
         "roupa": any(not i["nome"].lower().startswith(("bolsa", "cinto")) for i in itens),
-        "pesquisa_link": link_pagina("pesquisa", nome), "nota": "",
+        "pesquisa_link": link_pagina("pesquisa", nome), "nota": "", "presente": presente,
     }
+    # Linha do tempo: "Pago"; no presente, "Confirmado".
+    marco = "Confirmado" if presente else "Pago"
+    fecho = (lambda rot: []) if presente else (lambda rot: [(rot, total)])
     saida = []  # (quando, id do e-mail, dados extras)
 
     def ev(quando, qual, **extra):
         saida.append((quando, qual, {**base, **extra}))
 
     # Cartão aprova junto com o pedido: o 0 já sai na versão "pagamento aprovado".
-    ev(criado, "e0", somas=somas + [("Total", total)], pago=bool(pago and (pago - criado).total_seconds() < 60))
+    ev(criado, "e0", somas=somas + fecho("Total"), pago=bool(pago and (pago - criado).total_seconds() < 60))
     if pix and (not pago or (pago - criado).total_seconds() > 15 * 60):
         exp = local(cob["expira"]) if cob.get("expira") else criado + dt.timedelta(hours=1)
         ev(criado + dt.timedelta(minutes=15), "e1", somas=somas + [("Total a pagar", total)], pagamento="Pix, aguardando",
@@ -216,14 +231,14 @@ def montar_pedido(nome, completo, detalhe, pagarme):
                 "link_copiar": link_pagina("pix", nome)})
     if not pago:
         return saida
-    saida_final = _depois_do_pago(o, criado, pago, base, saida, ev, somas, total, pix, dp, misto, frete, end, itens)
+    saida_final = _depois_do_pago(o, criado, pago, base, saida, ev, somas, fecho, marco, pix, dp, misto, frete, end, itens)
     cancel = local(o["cancelledAt"]) if o.get("cancelledAt") else None
     if cancel:  # cancelado depois de pago: a régua para no cancelamento
         saida_final = [x for x in saida_final if x[0] <= cancel] + [(cancel, "cancelado", base)]
     return sorted(saida_final, key=lambda x: x[0])
 
 
-def _depois_do_pago(o, criado, pago, base, saida, ev, somas, total, pix, dp, misto, frete, end, itens):
+def _depois_do_pago(o, criado, pago, base, saida, ev, somas, fecho, marco, pix, dp, misto, frete, end, itens):
     b = criado.date()
     prazo, limite5 = (soma(b, 1), soma(b, 2)) if dp == 0 else (soma(b, dp), soma(b, dp))
     ev_rastro = []
@@ -243,16 +258,16 @@ def _depois_do_pago(o, criado, pago, base, saida, ev, somas, total, pix, dp, mis
     entrega_prev = prazo_correios(frete, end.get("zip", "").replace("-", ""), prazo)
     fase = "Produção" if dp else "Separação"
     # Cartão aprova no mesmo segundo do pedido: o 2 sai logo depois do 0.
-    ev(max(pago, criado + dt.timedelta(seconds=1)), "e2_encomenda" if dp else "e2_pronta", somas=somas + [("Total", total)],
+    ev(max(pago, criado + dt.timedelta(seconds=1)), "e2_encomenda" if dp else "e2_pronta", somas=somas + fecho("Total"),
        pagamento=base["pagamento"] + (f", aprovado em {pago:%d/%m}" if pix else ""),
        data_postagem=dia(prazo), data_entrega=f"até {entrega_prev:%d/%m}",
-       passos=[("feito", f"Pago<br>{pago:%d/%m}"), ("agora", f"{fase}<br>até {prazo:%d/%m}"), ("", "Postado"), ("", "Entregue")])
+       passos=[("feito", f"{marco}<br>{pago:%d/%m}"), ("agora", f"{fase}<br>até {prazo:%d/%m}"), ("", "Postado"), ("", "Entregue")])
     meio_dia = lambda d_: dt.datetime.combine(d_, dt.time(12, 0), TZ)  # noqa: E731
     if dp:
         meio = soma(b, math.ceil(dp / 2))
         if (postado is None or postado > meio_dia(meio)) and meio_dia(meio) <= agora():
             ev(meio_dia(meio), "e3", data_postagem=dia(prazo), data_entrega=f"até {entrega_prev:%d/%m}",
-               passos=[("feito", f"Pago<br>{pago:%d/%m}"), ("agora", f"Produção<br>até {prazo:%d/%m}"), ("", "Postado"), ("", "Entregue")])
+               passos=[("feito", f"{marco}<br>{pago:%d/%m}"), ("agora", f"Produção<br>até {prazo:%d/%m}"), ("", "Postado"), ("", "Entregue")])
         d4 = util_antes(prazo)
         if d4 > b and (postado is None or postado > meio_dia(d4)) and meio_dia(d4) <= agora():
             ev(meio_dia(d4), "e4", prazo=dia(prazo))
@@ -277,9 +292,9 @@ def _depois_do_pago(o, criado, pago, base, saida, ev, somas, total, pix, dp, mis
             prev_6 = dia(prazo_correios(frete, end.get("zip", "").replace("-", ""), postado.date()))
         except Exception:
             prev_6 = ""
-    ev(postado, "e6", somas=somas + [("Total pago", total)], rastreio=rast, previsao_correios=prev_6,
+    ev(postado, "e6", somas=somas + fecho("Total pago"), rastreio=rast, previsao_correios=prev_6,
        data_postado=dia(postado.date()),
-       passos=[("feito", f"Pago<br>{pago:%d/%m}"), ("feito", fase), ("agora", f"Postado<br>{postado:%d/%m}"), ("", "Entregue")])
+       passos=[("feito", f"{marco}<br>{pago:%d/%m}"), ("feito", fase), ("agora", f"Postado<br>{postado:%d/%m}"), ("", "Entregue")])
     entregue = sorted(corr(e["quando"]) for e in ev_rastro if e["codigo"] in ("BDE", "BDI", "BDR") and e["tipo"] in ("01", "12", "23"))
     entregue = entregue[0] if entregue else None
     for e in sorted(ev_rastro, key=lambda e: e["quando"]):

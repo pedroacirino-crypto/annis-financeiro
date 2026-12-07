@@ -58,7 +58,7 @@ LEGADO = {"e6", "e7_atrasada", "e7_tentativa", "e7_retirada", "e8", "e9", "devol
 TOKEN = "__TOKEN__"
 
 CONSULTA = '''query($c:String, $q:String){orders(first:50, after:$c, sortKey:CREATED_AT, query:$q){pageInfo{hasNextPage endCursor}
- nodes{name createdAt cancelledAt test email displayFinancialStatus paymentGatewayNames
+ nodes{name createdAt cancelledAt test email tags displayFinancialStatus paymentGatewayNames
   customer{firstName email} shippingAddress{firstName name address1 address2 city provinceCode zip}
   subtotalPriceSet{shopMoney{amount}} totalShippingPriceSet{shopMoney{amount}} totalDiscountsSet{shopMoney{amount}} totalPriceSet{shopMoney{amount}}
   shippingLines(first:2){nodes{title}}

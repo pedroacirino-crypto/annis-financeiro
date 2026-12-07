@@ -177,7 +177,7 @@ begin
     query($q: String!) {
       orders(first: 30, sortKey: CREATED_AT, reverse: true, query: $q) {
         nodes {
-          id name test
+          id name test tags
           displayFinancialStatus
           totalPriceSet { shopMoney { amount } }
           discountCodes
@@ -194,6 +194,14 @@ begin
       nome := coalesce(nullif(n -> 'customer' ->> 'displayName', ''), 'Cliente sem nome');
       lugar := avisos.lugar(n -> 'shippingAddress');
       compras := (n -> 'customer' ->> 'numberOfOrders')::int;
+      -- Seleção de influenciadora (campanha/influenciadoras.py, 07/12/2026): pedido
+      -- de R$ 0, nota de remessa em doação feita à mão (Pedro), etiqueta também.
+      if (n -> 'tags') ? 'influenciadora' then
+        texto := 'Seleção de influenciadora ' || (n ->> 'name')
+          || E'\n' || nome || coalesce(' · ' || lugar, '')
+          || E'\n' || avisos.itens(n -> 'lineItems' -> 'nodes')
+          || E'\nNota de remessa em doação e etiqueta: à mão, fora do PDF do dia.';
+      else
       texto := 'Novo pedido ' || (n ->> 'name') || ' · ' || avisos.brl((n -> 'totalPriceSet' -> 'shopMoney' ->> 'amount')::numeric)
         || case when (n ->> 'test')::boolean then ' (teste)' else '' end
         || E'\n' || nome || coalesce(' · ' || lugar, '')
@@ -207,12 +215,15 @@ begin
         || case when jsonb_array_length(coalesce(n -> 'discountCodes', '[]')) > 0
                 then ' · Cupom: ' || (select string_agg(x, ', ') from jsonb_array_elements_text(n -> 'discountCodes') x)
                 else '' end;
+      end if;
     end if;
     begin
       if not semear then perform avisos.telegram(texto); end if;
       insert into avisos.enviados (id, tipo) values (n ->> 'id', 'pedido') on conflict do nothing;
-      -- Pedido novo passa a esperar a nota fiscal (ver avisos.notas).
-      if not semear and n ->> 'displayFinancialStatus' <> 'EXPIRED' then
+      -- Pedido novo passa a esperar a nota fiscal (ver avisos.notas). Seleção de
+      -- influenciadora não: a nota é de remessa em doação, feita à mão.
+      if not semear and n ->> 'displayFinancialStatus' <> 'EXPIRED'
+         and not coalesce((n -> 'tags') ? 'influenciadora', false) then
         insert into avisos.enviados (id, tipo) values ('aguarda_nf:' || ltrim(n ->> 'name', '#'), 'aguarda nota')
         on conflict do nothing;
       end if;

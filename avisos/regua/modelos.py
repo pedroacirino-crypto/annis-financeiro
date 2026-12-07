@@ -109,6 +109,11 @@ def montar(qual: str, dados: dict) -> dict:
     g = T["geral"]
     v = {"material": "", **GENERO[dados.get("genero", "m")], **dados}
     bruto = dict(T[qual])
+    # Seleção de influenciadora (07/12/2026): a versão "presente" troca as chaves
+    # antes das outras, então "texto_plural_presente" vira "texto_plural" e segue a regra.
+    if dados.get("presente"):
+        for k in [k for k in bruto if k.endswith("_presente")]:
+            bruto[k[:-len("_presente")]] = bruto[k]
     plural = len(dados.get("itens", [])) > 1
     if plural:  # pedido com mais de uma peça: "suas peças"
         for k in [k for k in bruto if k.endswith("_plural")]:
@@ -124,7 +129,7 @@ def montar(qual: str, dados: dict) -> dict:
     if dados.get("misto"):  # peça pronta + sob encomenda no mesmo pedido
         for k in [k for k in bruto if k.endswith("_misto")]:
             bruto[k[:-len("_misto")]] = bruto[k]
-    t = _preencher({k: x for k, x in bruto.items() if not k.endswith(("_plural", "_misto", "_acessorio", "_pago"))}, v)
+    t = _preencher({k: x for k, x in bruto.items() if not k.endswith(("_plural", "_misto", "_acessorio", "_pago", "_presente"))}, v)
     imagens = []
     # Uma peça: o nome dela; várias: todas, em fonte menor (blocos.curto).
     nomes = [i["nome"] for i in dados.get("itens", [])] if plural else dados.get("peca_nome", "")

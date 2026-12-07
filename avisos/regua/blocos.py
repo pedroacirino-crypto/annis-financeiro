@@ -188,6 +188,10 @@ def resumo(titulo: str, itens: list[dict], somas: list[tuple[str, str]], pagamen
                   if ultimo else "font-size:13px;padding:2px 0;")
         linhas_somas += f'<tr><td style="{estilo}">{esc(rot)}</td><td align="right" style="{estilo}text-align:right;">{esc(val)}</td></tr>'
     c = _eyebrow(titulo) + "".join(_item(i) for i in itens)
+    if not pagamento:  # seleção de influenciadora: sem valores e sem pagamento, só a entrega
+        c += f"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid {LINHA};margin-top:4px;font-size:13px;"><tr>
+<td valign="top" style="padding-top:14px;">{_rotulo('Entrega')}{'<br>'.join(esc(l) for l in endereco)}</td></tr></table>"""
+        return _sec(c, topo=14)
     c += f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border-top:1px solid {LINHA};margin-top:4px;"><tr><td style="height:12px;"></td><td></td></tr>{linhas_somas}</table>'
     c += f"""<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:18px;font-size:13px;"><tr>
 <td class="pilha" width="50%" valign="top" style="padding-right:8px;">{_rotulo('Pagamento')}{esc(pagamento)}</td>

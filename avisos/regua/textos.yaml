@@ -44,6 +44,11 @@ e0:
   texto_pago:
     - "Oi, {nome}. Recebemos seu pedido e seu pagamento já foi aprovado. Em seguida chega outro e-mail com a data de postagem e a previsão de entrega."
   resumo: "Seu pedido"
+  # Seleção de influenciadora (ver e2_pronta). O 0 é da Shopify; isto é a referência.
+  previa_pago_presente: "Sua seleção está confirmada. As datas chegam no próximo e-mail."
+  texto_pago_presente:
+    - "Oi, {nome}. Recebemos sua seleção. Em seguida chega outro e-mail com a data de postagem e a previsão de entrega."
+  resumo_presente: "Sua seleção"
 
 # Shopify "Pagamento pendente realizado" (Pix pendente pago depois). Não desliga;
 # fica curto, porque o nosso e-mail 2 chega em seguida com as datas.
@@ -79,6 +84,15 @@ e2_pronta:
   texto:
     - "Oi, {nome}. Seu pagamento foi aprovado e seu pedido já está sendo separado. Assim que ele sair daqui, você recebe o código de rastreio neste e-mail."
   resumo: "Resumo do pedido"
+  # Seleção de influenciadora (pedido de R$ 0, 07/12/2026): sem falar de compra,
+  # pagamento ou valores. As chaves _presente valem antes das _plural e _misto.
+  assunto_presente: "Sua seleção Annis está confirmada"
+  previa_presente: "Postagem prevista para {data_postagem}."
+  faixa_presente: "Pedido {pedido} · seleção confirmada"
+  hero_titulo_presente: "Sua seleção foi confirmada"
+  texto_presente:
+    - "Oi, {nome}. Recebemos sua seleção e ela já está sendo separada no nosso ateliê. Assim que sair daqui, você recebe o código de rastreio neste e-mail."
+  resumo_presente: "Sua seleção"
 
 e2_encomenda:
   assunto: "Pedido {pedido} confirmado"
@@ -97,6 +111,17 @@ e2_encomenda:
   texto_plural:
     - "Oi, {nome}. Seu pagamento foi aprovado. Suas peças são feitas sob encomenda no nosso ateliê, e a produção começa agora. No meio do caminho, a gente te conta como elas estão."
   resumo: "Resumo do pedido"
+  # Seleção de influenciadora: ver e2_pronta.
+  assunto_presente: "Sua seleção Annis está confirmada"
+  faixa_presente: "Pedido {pedido} · seleção confirmada"
+  hero_titulo_misto_presente: "Sua seleção foi confirmada"
+  texto_presente:
+    - "Oi, {nome}. Recebemos sua seleção. {Seu} {peca} é {feito} sob encomenda no nosso ateliê, e a produção começa agora. No meio do caminho, a gente te conta como {ele} está."
+  texto_misto_presente:
+    - "Oi, {nome}. Recebemos sua seleção. Parte dela é feita sob encomenda no nosso ateliê, e a produção começa agora. Para chegar tudo junto, enviamos as peças numa remessa só, depois da produção."
+  texto_plural_presente:
+    - "Oi, {nome}. Recebemos sua seleção. Suas peças são feitas sob encomenda no nosso ateliê, e a produção começa agora. No meio do caminho, a gente te conta como elas estão."
+  resumo_presente: "Sua seleção"
 
 e3:
   assunto: "{Seu} {peca} está em produção"
@@ -147,6 +172,8 @@ e6:
   rastreio_previsao: "Entrega prevista até {previsao_correios}"
   botao: "Rastrear nos Correios"
   resumo: "Peças nesta remessa"
+  assunto_presente: "Sua seleção Annis foi postada"
+  hero_titulo_presente: "Sua seleção está a caminho"
   nota: "Nota fiscal anexada: NF-e {nota}"
 
 e7_atrasada:

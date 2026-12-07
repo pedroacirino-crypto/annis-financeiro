@@ -72,4 +72,11 @@ TODOS = [
     ("e9", ROUPA),
     ("e8:bolsa", BOLSA_ENTREGUE),
     ("e9:bolsa", BOLSA_ENTREGUE),
+    # Seleção de influenciadora (07/12/2026): sem valores e sem pagamento.
+    ("e2_pronta:presente", _com(ROUPA, presente=True, somas=[], pagamento="", itens=[dict(i, preco="") for i in ROUPA["itens"]],
+                                passos=[("feito", "Confirmado<br>07/12"), ("agora", "Separação<br>até 08/12"), ("", "Postado"), ("", "Entregue")])),
+    ("e2_encomenda:presente", _com(BOLSA_ENC, presente=True, somas=[], pagamento="", itens=[dict(i, preco="") for i in BOLSA_ENC["itens"]],
+                                   passos=[("feito", "Confirmado<br>07/12"), ("agora", "Produção<br>até 21/12"), ("", "Postado"), ("", "Entregue")])),
+    ("e6:presente", _com(ROUPA, presente=True, somas=[], pagamento="", itens=[dict(i, preco="") for i in ROUPA["itens"]], data_postado="ter, 08/12",
+                         nota="", passos=[("feito", "Confirmado<br>07/12"), ("feito", "Separação"), ("agora", "Postado<br>08/12"), ("", "Entregue")])),
 ]
