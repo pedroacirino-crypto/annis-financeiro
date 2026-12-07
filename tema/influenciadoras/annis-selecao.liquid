@@ -444,10 +444,8 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
     var escolha = sel.map(function (s) { return { handle: s.handle, variante_id: String(s.variante_id), titulo: s.titulo, tamanho: s.tamanho }; });
     rpc("influ_enviar", { token: token, escolha: escolha, dados: dados }).then(function (r) {
       if (r.ok) {
-        try { localStorage.removeItem("selecao:" + token); } catch (e) {}
-        // Convite de teste não grava nada no banco: o congelamento fica só nesta aba.
-        if (r.teste) try { sessionStorage.setItem("selecao_enviada:" + token, JSON.stringify(sel)); } catch (e) {}
-        enviada = true;
+        // Convite de teste (Pedro, 07/12): mostra a tela final mas não congela; a seleção continua editável.
+        if (!r.teste) { try { localStorage.removeItem("selecao:" + token); } catch (e) {} enviada = true; }
         fim("Recebemos sua seleção, " + r.nome, ["Suas peças vão ser separadas com carinho no nosso ateliê.",
           "Você recebe por e-mail a confirmação e, quando elas saírem daqui, o código de rastreio."], true);
         return;
@@ -497,13 +495,11 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
     var alvos = modo === "collection" ? conv.pecas.map(function (p) { return p.handle; }) : (permitida(handleAtual) ? [handleAtual] : []);
     (conv.escolha || []).forEach(function (i) { if (alvos.indexOf(i.handle) < 0) alvos.push(i.handle); });
     return Promise.all(alvos.map(produto)).then(function () {
-      var teste = null; try { teste = JSON.parse(sessionStorage.getItem("selecao_enviada:" + token) || "null"); } catch (e) {}
       if (conv.enviada) {
         enviada = true;
         sel = (conv.escolha || []).map(function (i) { var p = produtos[i.handle];
           return { handle: i.handle, variante_id: String(i.variante_id), titulo: (p && p.title) || i.titulo, tamanho: i.tamanho, foto: p ? foto(p) : "" }; });
-      } else if (teste) { enviada = true; sel = teste; }
-      else sel = antes.slice(0, conv.n).filter(function (s) { return permitida(s.handle); });
+      } else sel = antes.slice(0, conv.n).filter(function (s) { return permitida(s.handle); });
       if (modo === "product") { var l = $("sel-pecas"); l.href = urlColecao(); l.hidden = false; }
       cesta(); arrumar();
     });
