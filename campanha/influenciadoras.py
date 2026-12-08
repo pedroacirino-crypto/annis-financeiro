@@ -100,9 +100,22 @@ def convidar(nome: str, n: int, handles: list, frete: str = "PAC") -> str:
         con.execute(text("insert into campanha.influ_convites (token, nome, n, pecas, frete, colecao) "
                          "values (:t, :nome, :n, cast(:p as jsonb), :f, :c)"),
                     {"t": token, "nome": nome, "n": n, "p": json.dumps(pecas, ensure_ascii=False), "f": frete, "c": colecao})
-    link = LINK.format(colecao, token)
+    link = _link_curto(colecao, token)
     print(f"{nome}: {n} de {len(pecas)} peças, frete {frete}\n{link}")
     return link
+
+
+def _link_curto(colecao: str, token: str) -> str:
+    """annis.store/esther (Pedro, 07/12: o link é o nome dela): redirecionamento
+    da loja para a coleção com o token. Nome já usado ganha -2, -3..."""
+    base = "/" + colecao.removeprefix("selecao-")
+    caminho, k = base, 1
+    while _g('query($q:String!){urlRedirects(first:1, query:$q){nodes{id}}}', {"q": f"path:{caminho}"})["urlRedirects"]["nodes"]:
+        k += 1
+        caminho = f"{base}-{k}"
+    _erros(_g('mutation($r:UrlRedirectInput!){urlRedirectCreate(urlRedirect:$r){urlRedirect{id} userErrors{field message}}}',
+              {"r": {"path": caminho, "target": "/" + LINK.format(colecao, token).split("/", 3)[3]}}), "urlRedirectCreate")
+    return "annis.store" + caminho
 
 
 def _criar_colecao(handles: list, nome: str) -> str:
