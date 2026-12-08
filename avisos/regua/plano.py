@@ -21,8 +21,9 @@ contato@. As regras:
 - 8: entregue. 9: avaliação, 6 dias depois da entrega.
 - Cancelado: nada depois do cancelamento.
 - Seleção de influenciadora (tag "influenciadora", campanha/influenciadoras.py,
-  07/12/2026): pedido de R$ 0 que nasce confirmado. Mesma sequência, na versão
-  "presente": sem valores, sem pagamento e sem falar de compra (textos _presente).
+  07/12/2026): sem pedido na Shopify, lida do convite (selecao.py), nasce
+  confirmada. Mesma sequência, na versão "presente": sem valores, sem pagamento,
+  sem falar de compra nem mostrar o número (textos _presente) e sem o 9.
 
 "pedido" é o nó do pedido da Shopify (ver motor.CONSULTA) com "rastro" por
 código de rastreio ({"prevista", "eventos"}); "cobrancas" é {payment_id: {qr,
@@ -279,7 +280,8 @@ def _depois_do_pago(o, criado, pago, base, saida, ev, somas, fecho, marco, pix, 
         return saida
     if em_maos:
         ev(em_maos, "e8", entrega="maos")
-        ev(meio_dia((em_maos + dt.timedelta(days=6)).date()), "e9")
+        if not base["presente"]:  # seleção de influenciadora: sem a pesquisa de 0 a 10 (Pedro, 07/12)
+            ev(meio_dia((em_maos + dt.timedelta(days=6)).date()), "e9")
         return saida
     link = f"https://rastreamento.correios.com.br/app/index.php?objetos={codigo}"
     rast = {"codigo": codigo, "link": link}
@@ -319,5 +321,7 @@ def _depois_do_pago(o, criado, pago, base, saida, ev, somas, fecho, marco, pix, 
     if entregue:
         ev(entregue, "e8")
         # O 9 sai 6 dias depois da entrega; se ainda não chegou o dia, vai marcado como futuro.
-        ev(meio_dia((entregue + dt.timedelta(days=6)).date()), "e9")
+        # Seleção de influenciadora: sem a pesquisa (Pedro, 07/12).
+        if not base["presente"]:
+            ev(meio_dia((entregue + dt.timedelta(days=6)).date()), "e9")
     return saida

@@ -206,7 +206,7 @@ def curto(imgs: list[str], nome: str | list[str], pedido: str) -> str:
     fotos = "".join(f'<td style="padding-right:6px;"><img src="{i}" width="56" height="84" alt="" style="width:56px;height:84px;object-fit:cover;display:block;background:#efe3d6;"></td>' for i in imgs)
     return _sec(f"""<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>{fotos}
 <td valign="middle" style="padding-left:8px;"><p style="margin:0;font-family:{SERIF};font-size:{14 if len(imgs) > 1 else 18}px;line-height:{1.4 if len(imgs) > 1 else 1.25};">{nomes}</p>
-<p style="margin:2px 0 0 0;color:{APOIO};font-size:12px;">Pedido {esc(pedido)}</p></td></tr></table>""", topo=8, base=14)
+{f'<p style="margin:2px 0 0 0;color:{APOIO};font-size:12px;">Pedido {esc(pedido)}</p>' if pedido else ""}</td></tr></table>""", topo=8, base=14)
 
 
 def pix(qr_img: str, valor: str, titulo: str, instrucao: str, codigo: str, botao: str, link_copiar: str) -> str:

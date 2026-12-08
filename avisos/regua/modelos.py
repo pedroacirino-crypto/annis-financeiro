@@ -106,7 +106,9 @@ def _valor(preco: str) -> float:
 
 def montar(qual: str, dados: dict) -> dict:
     T = textos()
-    g = T["geral"]
+    g = dict(T["geral"])
+    if dados.get("presente"):  # seleção de influenciadora: a mensagem do WhatsApp não cita número
+        g["whatsapp_mensagem"] = g.get("whatsapp_mensagem_presente") or g["whatsapp_mensagem"]
     v = {"material": "", **GENERO[dados.get("genero", "m")], **dados}
     bruto = dict(T[qual])
     # Seleção de influenciadora (07/12/2026): a versão "presente" troca as chaves
@@ -114,6 +116,10 @@ def montar(qual: str, dados: dict) -> dict:
     if dados.get("presente"):
         for k in [k for k in bruto if k.endswith("_presente")]:
             bruto[k[:-len("_presente")]] = bruto[k]
+        # Sem o número (#INF3) à vista (Pedro, 07/12): as etiquetas do topo dizem "Sua seleção".
+        for k in ("faixa", "eyebrow", "hero_sub"):
+            if isinstance(bruto.get(k), str):
+                bruto[k] = bruto[k].replace("Pedido {pedido}", "Sua seleção")
     plural = len(dados.get("itens", [])) > 1
     if plural:  # pedido com mais de uma peça: "suas peças"
         for k in [k for k in bruto if k.endswith("_plural")]:
@@ -159,11 +165,11 @@ def montar(qual: str, dados: dict) -> dict:
               linha(), resumo(), whats(), fim]
     elif qual == "e3":
         L += [B.texto(t["texto"], t["eyebrow"], t["titulo"]),
-              B.curto([i["img"] for i in dados["itens"]], nomes, dados["pedido"]),
+              B.curto([i["img"] for i in dados["itens"]], nomes, "" if dados.get("presente") else dados["pedido"]),
               linha(), B.datas(dados["data_postagem"], dados["data_entrega"]), whats(), fim]
     elif qual in ("e5", "e5_pronta"):
         L += [B.texto(t["texto"], t["eyebrow"], t["titulo"]),
-              B.curto([i["img"] for i in dados["itens"]], nomes, dados["pedido"]),
+              B.curto([i["img"] for i in dados["itens"]], nomes, "" if dados.get("presente") else dados["pedido"]),
               whats(t["frase_whats"], principal=True), fim]
     elif qual == "e6":
         r = dados["rastreio"]
@@ -215,7 +221,7 @@ def montar(qual: str, dados: dict) -> dict:
             t["assunto"] = t["assunto"][:1].upper() + t["assunto"][1:]
         pergunta_tamanho = dados.get("roupa", True) and not plural
         L += [B.texto(t["texto"], t["eyebrow"], t["titulo"]),
-              B.curto([i["img"] for i in dados["itens"]], nomes, dados["pedido"]),
+              B.curto([i["img"] for i in dados["itens"]], nomes, "" if dados.get("presente") else dados["pedido"]),
               # Tamanho só para uma peça de roupa: bolsa, acessório ou pedido com
               # mais de uma peça recebem só a nota (Pedro, 13/10).
               B.pesquisa(t["pergunta_tamanho"] if pergunta_tamanho else "",

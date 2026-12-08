@@ -22,6 +22,7 @@
 geral:
   whatsapp: "554384557263"
   whatsapp_mensagem: "Oi, é sobre o pedido {pedido}"
+  whatsapp_mensagem_presente: "Oi, é sobre a minha seleção Annis"
   frase_whats: "Dúvidas? Responda este e-mail ou fale com a gente."
   rodape: "Responda este e-mail se precisar de algo. A gente lê todos."
   # Rodapé: cada item vira link. {whatsapp} é o link da conversa já com o pedido.
@@ -88,7 +89,7 @@ e2_pronta:
   # pagamento ou valores. As chaves _presente valem antes das _plural e _misto.
   assunto_presente: "Sua seleção Annis está confirmada"
   previa_presente: "Postagem prevista para {data_postagem}."
-  faixa_presente: "Pedido {pedido} · seleção confirmada"
+  faixa_presente: "Sua seleção · confirmada"
   hero_titulo_presente: "Sua seleção foi confirmada"
   texto_presente:
     - "Oi, {nome}. Recebemos sua seleção e ela já está sendo separada no nosso ateliê. Assim que sair daqui, você recebe o código de rastreio neste e-mail."
@@ -113,7 +114,7 @@ e2_encomenda:
   resumo: "Resumo do pedido"
   # Seleção de influenciadora: ver e2_pronta.
   assunto_presente: "Sua seleção Annis está confirmada"
-  faixa_presente: "Pedido {pedido} · seleção confirmada"
+  faixa_presente: "Sua seleção · confirmada"
   hero_titulo_misto_presente: "Sua seleção foi confirmada"
   texto_presente:
     - "Oi, {nome}. Recebemos sua seleção. {Seu} {peca} é {feito} sob encomenda no nosso ateliê, e a produção começa agora. No meio do caminho, a gente te conta como {ele} está."
@@ -149,6 +150,8 @@ e5:
   texto_plural:
     - "Oi, {nome}. Suas peças precisaram de mais alguns dias no ateliê. Já estamos finalizando e avisamos assim que forem postadas."
   frase_whats: "Se quiser falar com a gente, é só responder este e-mail ou chamar no WhatsApp."
+  # Seleção de influenciadora (07/12/2026): sem "pedido" e sem número.
+  assunto_presente: "Uma atualização sobre a sua seleção Annis"
 
 # Pronta entrega que não foi postada até D+2 útil (a postagem normal é D+1).
 e5_pronta:
@@ -161,6 +164,12 @@ e5_pronta:
     - "Oi, {nome}. Seu pedido ainda não foi postado, e o prazo que informamos já passou. Pedimos desculpas pela demora."
     - "Assim que ele for postado, você recebe o código de rastreio por aqui."
   frase_whats: "Se quiser falar com a gente, é só responder este e-mail ou chamar no WhatsApp."
+  assunto_presente: "Uma atualização sobre a sua seleção Annis"
+  previa_presente: "A postagem da sua seleção atrasou. Pedimos desculpas."
+  titulo_presente: "A postagem da sua seleção atrasou"
+  texto_presente:
+    - "Oi, {nome}. Sua seleção ainda não foi postada, e o prazo que informamos já passou. Pedimos desculpas pela demora."
+    - "Assim que ela for postada, você recebe o código de rastreio por aqui."
 
 e6:
   assunto: "Seu pedido {pedido} foi postado"
@@ -187,6 +196,8 @@ e7_atrasada:
   rastreio_previsao: "Previsão dos Correios era {previsao_correios}"
   botao: "Rastrear nos Correios"
   frase_whats: "Algum problema com o endereço? Responda este e-mail ou fale com a gente."
+  assunto_presente: "Sua seleção Annis segue a caminho"
+  titulo_presente: "Sua seleção segue a caminho"
 
 e7_tentativa:
   assunto: "Os Correios tentaram entregar seu pedido {pedido}"
@@ -199,6 +210,10 @@ e7_tentativa:
   rastreio_previsao: "Tentativa registrada em {data_evento}"
   botao: "Rastrear nos Correios"
   frase_whats: "Endereço errado ou incompleto? Responda este e-mail ou fale com a gente."
+  assunto_presente: "Os Correios tentaram entregar sua seleção Annis"
+  titulo_presente: "Os Correios tentaram entregar sua seleção"
+  texto_presente:
+    - "Oi, {nome}. Os Correios passaram para entregar sua seleção, mas a entrega não foi feita. Eles fazem uma nova tentativa ou deixam o pacote para retirada na agência."
 
 e7_retirada:
   assunto: "Seu pedido {pedido} está esperando por você"
@@ -212,6 +227,10 @@ e7_retirada:
   rastreio_previsao: ""
   botao: "Rastrear nos Correios"
   frase_whats: "Não consegue retirar no prazo? Responda este e-mail ou fale com a gente."
+  assunto_presente: "Sua seleção Annis está esperando por você"
+  titulo_presente: "Sua seleção está esperando por você"
+  texto_presente:
+    - "Oi, {nome}. Os Correios deixaram sua seleção para retirada na agência abaixo. Leve um documento com foto e o código de rastreio."
 
 e8:
   assunto: "Seu pedido {pedido} chegou"
@@ -234,6 +253,11 @@ e8:
     - "Ainda não recebeu? Responda este e-mail ou chame a gente no WhatsApp, que a gente vai atrás com os Correios. Se algo não ficou como você esperava, é só responder também."
   depois_maos:
     - "Se algo não ficou como você esperava, é só responder este e-mail ou chamar a gente no WhatsApp."
+  assunto_presente: "Sua seleção Annis chegou"
+  hero_titulo_presente: "Sua seleção chegou"
+  texto_sem_cuidados_presente:
+    - "Oi, {nome}. Sua seleção foi entregue. Esperamos que você goste."
+  previa_sem_cuidados_presente: "Sua seleção foi entregue."
 
 e9:
   assunto: "{nome}, como ficou {o_seu} {peca}?"

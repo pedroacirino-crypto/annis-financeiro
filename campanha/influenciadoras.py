@@ -10,7 +10,8 @@ Pedido do Pedro (07/12): cada influenciadora recebe um link só dela com N peça
 para escolher dentre uma lista definida para ela, sem preço e sem pagamento.
 Ela escolhe até N, com tamanho, preenche os dados e envia (site.influ_enviar,
 campanha/influenciadoras.sql). O "processar" (a cada 5 minutos, quando há
-seleção esperando) confere o estoque, dá baixa nas peças pela API, faz a
+seleção esperando) confere o estoque, dá baixa nas peças pela API (desligada
+por ora: BAIXA_AUTOMATICA, a baixa é à mão), faz a
 etiqueta no contrato dos Correios (impressa no PDF do dia, sem nota) e avisa
 no grupo do Telegram com as peças. Não vira pedido na Shopify (Pedro, 07/12: o e-mail da Shopify
 mostraria valor, a Olist emitiria nota e todo histórico teria de filtrar a
@@ -168,6 +169,11 @@ def _telegram(texto: str) -> None:
 # contrato dos Correios na hora e aviso no grupo com a etiqueta. A régua lê o
 # convite processado (avisos/regua/selecao.py); a nota de doação é à mão.
 
+# Baixa no estoque pela API: desligada (Pedro, 07/12). O app ainda não tem
+# write_inventory (a nova versão no Dev Dashboard pede código no e-mail da conta);
+# até lá, o aviso no grupo pede a baixa à mão. Ligar = True depois de aprovar.
+BAIXA_AUTOMATICA = False
+
 _NIVEIS = '''query($ids:[ID!]!){nodes(ids:$ids){... on ProductVariant{id inventoryItem{id
   inventoryLevels(first:5){nodes{location{id} quantities(names:["available"]){quantity}}}}}}}'''
 _AJUSTE = '''mutation($i:InventoryAdjustQuantitiesInput!, $k:String!){inventoryAdjustQuantities(input:$i) @idempotent(key:$k){
@@ -252,10 +258,11 @@ def processar(simular: bool = False) -> None:
                       corpo["destinatario"]["endereco"]["cidade"], corpo["destinatario"]["endereco"]["uf"])
                 continue
             pend = []
-            try:
-                _baixar_estoque(c)
-            except Exception as e:
-                pend.append(f"Estoque NÃO baixou ({str(e)[:150]}): baixar à mão na Shopify.")
+            if BAIXA_AUTOMATICA:
+                try:
+                    _baixar_estoque(c)
+                except Exception as e:
+                    pend.append(f"Estoque NÃO baixou ({str(e)[:150]}): baixar à mão na Shopify.")
             codigo = None
             try:
                 codigo = _etiqueta(c, pedido)
@@ -270,7 +277,9 @@ def processar(simular: bool = False) -> None:
             danfe.mensagem("\n".join([f"Seleção de influenciadora: {c['nome']} (#{num})", *linhas,
                                        f"{c['frete']} para {d['nome']}, {d['cidade']}/{d['uf']}",
                                        f"Etiqueta {codigo}: sai no PDF do dia, sem nota." if codigo else "Sem etiqueta.",
-                                       "Falta: nota de remessa em doação na Olist (à mão).", *pend]))
+                                       "Falta: nota de remessa em doação na Olist (à mão)"
+                                       + ("." if BAIXA_AUTOMATICA else " e baixa dessas peças no estoque da Shopify (à mão)."),
+                                       *pend]))
             print(f"  {num}: etiqueta {codigo or '-'}" + "".join("\n  " + x for x in pend))
         except Exception as e:
             print(f"  ERRO {c['nome']}: {e}")
