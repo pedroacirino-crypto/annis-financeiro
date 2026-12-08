@@ -1071,6 +1071,23 @@ def extrato_bancario(recipient_id: str = None) -> "list[dict]":
     con.close()
     return rows
 
+def faturamento_site_ate_dia(dia: int) -> "dict[str, int]":
+    """Faturamento pago do site em cada mês, só do dia 1 ao dia `dia`, em
+    centavos e em horário de Brasília, como resumo_mensal. Para comparar o mês
+    corrente com os anteriores até o mesmo dia (Pedro, 08/12/2026)."""
+    con = _conn()
+    cur = con.cursor()
+    cur.execute("""
+        SELECT strftime('%Y-%m', datetime(created_at, '-3 hours')) AS mes, SUM(amount)
+          FROM charges
+         WHERE status = 'paid'
+           AND CAST(strftime('%d', datetime(created_at, '-3 hours')) AS INTEGER) <= ?
+         GROUP BY mes
+    """, (int(dia),))
+    r = {m: int(v or 0) for m, v in cur.fetchall()}
+    con.close()
+    return r
+
 
 def resumo_mensal() -> "list[dict]":
     """Série mensal de todo o histórico, sem recorte de período.

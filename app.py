@@ -3499,6 +3499,24 @@ if "Conciliação" in abas:
 # ════════════════════════════════════════════════════════════════════════════
 # ABA 7: HISTÓRICO: visão gerencial de todos os meses
 # ════════════════════════════════════════════════════════════════════════════
+def _ate_dia_omni(visao: str, dia: int) -> "dict[str, dict]":
+    """Faturamento de cada mês só do dia 1 ao dia `dia`, por canal, em
+    centavos (toggle do gráfico Faturamento por mês, 08/12/2026). Site pelas
+    cobranças pagas (mesma fonte de db.resumo_mensal); loja pelas vendas uma a
+    uma de omni.vendas_fisicas, que somam o mesmo que o PnL mês a mês."""
+    meses = {}
+    if omni.ver_digital(visao):
+        for m, v in db.faturamento_site_ate_dia(dia).items():
+            meses.setdefault(m, {})["fat_site"] = v
+    if omni.ver_fisico(visao):
+        vf = omni.vendas_fisicas()
+        if not vf.empty:
+            vf = vf[vf.quando.dt.day <= dia]
+            for m, v in vf.groupby(vf.quando.dt.strftime("%Y-%m")).bruto.sum().items():
+                meses.setdefault(m, {})["fat_loja"] = int(v)
+    return meses
+
+
 def _historico_omni(visao: str) -> pd.DataFrame:
     """Mês a mês no canal escolhido, em centavos.
 
@@ -3612,21 +3630,51 @@ if "Histórico" in abas:
         g["Peças "] = g["vendas"]
         with cartao_fat:
             st.subheader("Faturamento por mês")
+            # Toggle "até o mesmo dia" (Pedro, 08/12/2026): cada mês só do dia 1
+            # ao dia de hoje, para ver o mês corrente contra os anteriores no
+            # mesmo ponto. Meses mais curtos que o dia de hoje entram inteiros.
+            hoje = pd.Timestamp.now(tz="America/Sao_Paulo")
+            ate_dia = st.toggle(f"Só até o dia {hoje.day} de cada mês", key="hist_fat_ate_dia",
+                                help="Compara o mês corrente com os anteriores no mesmo ponto do mês.")
+            gf = g
+            if ate_dia:
+                parcial = _ate_dia_omni(visao, hoje.day)
+                gf = g[["mes", "Mês"]].copy()
+                gf["fat_site"] = gf.mes.map(lambda m: parcial.get(m, {}).get("fat_site", 0)).astype(int)
+                gf["fat_loja"] = gf.mes.map(lambda m: parcial.get(m, {}).get("fat_loja", 0)).astype(int)
+                gf["faturamento"] = gf.fat_site + gf.fat_loja
+                gf["Faturamento"] = gf["faturamento"] / 100
+                gf["Valor"] = gf["faturamento"].apply(fmt_brl)
+                gf["Rotulo"] = gf["faturamento"].apply(fmt_curto)
             if visao == omni.CONSOLIDADO:
                 emp = pd.concat([
-                    pd.DataFrame({"Mês": g["Mês"], "canal": omni.DIGITAL, "Valor": g.fat_site / 100,
-                                  "Vendido": g.fat_site.map(fmt_brl)}),
-                    pd.DataFrame({"Mês": g["Mês"], "canal": omni.FISICO, "Valor": g.fat_loja / 100,
-                                  "Vendido": g.fat_loja.map(fmt_brl)}),
+                    pd.DataFrame({"Mês": gf["Mês"], "canal": omni.DIGITAL, "Valor": gf.fat_site / 100,
+                                  "Vendido": gf.fat_site.map(fmt_brl)}),
+                    pd.DataFrame({"Mês": gf["Mês"], "canal": omni.FISICO, "Valor": gf.fat_loja / 100,
+                                  "Vendido": gf.fat_loja.map(fmt_brl)}),
                 ], ignore_index=True)
                 st.altair_chart(barras_canal(emp, "Mês", "Valor", "canal", tooltip=["Mês", "canal", "Vendido"], altura=280),
                                 use_container_width=True)
             else:
                 st.altair_chart(
-                    barras(g, "Mês", "Faturamento", rotulo="Rotulo",
-                           tooltip=["Mês", "Valor", "Peças "], altura=280),
+                    barras(gf, "Mês", "Faturamento", rotulo="Rotulo",
+                           tooltip=["Mês", "Valor"] + ([] if ate_dia else ["Peças "]), altura=280),
                     use_container_width=True,
                 )
+            if ate_dia and len(gf) >= 2:
+                atual = gf.iloc[-1]
+                ant = gf.iloc[-2]
+                ano = gf[gf.mes == f"{int(atual.mes[:4]) - 1}{atual.mes[4:]}"]
+                def _comp(nome, valor):
+                    if not valor:
+                        return f"{nome}: sem venda até o dia {hoje.day}"
+                    delta = (atual.faturamento - valor) / valor * 100
+                    return f"{nome}: {md(fmt_brl(int(valor)))} ({'+' if delta >= 0 else ''}{fmt_pct(delta, 0)})"
+                partes = [_comp(ant["Mês"], ant.faturamento)]
+                if not ano.empty:
+                    partes.append(_comp(ano.iloc[0]["Mês"], ano.iloc[0].faturamento))
+                st.caption(f"{atual['Mês']} até o dia {hoje.day}: **{md(fmt_brl(int(atual.faturamento)))}**. "
+                           "No mesmo ponto, " + " · ".join(partes) + ".")
 
         c_esq, c_dir = st.columns(2, gap="large")
         with c_esq.container(border=True):

@@ -10,4 +10,4 @@ psycopg2-binary>=2.9,<3
 # Sem isso ela puxa o commit novo para o disco e continua servindo o codigo
 # velho: aconteceu em 01/10 e de novo em 02/10/2026. A linha abaixo existe
 # so para ser trocada a cada publicacao que precisa valer de verdade.
-# reinicio: 2026-11-30T12:30 Cloud travou no reinicio anterior (app sobe normal com streamlit 1.67)
+# reinicio: 2026-12-08 toggle até o dia no faturamento
