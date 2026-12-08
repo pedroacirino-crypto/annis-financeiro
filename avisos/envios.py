@@ -237,8 +237,9 @@ def baixa_etiquetas_manuais() -> list:
         "status": "POSTADO", "dataInicial": str(hoje - _dt.timedelta(days=20)), "dataFinal": str(hoje),
         "page": 0, "size": 100})
     with nuvem._conectar().connect() as con:
+        # Todo código já ligado a pedido ou seleção (a de influenciadora tem só dois campos).
         usados = {t.split()[1] for (t,) in con.execute(text(
-            "select tipo from avisos.enviados where id like 'etq:%' and tipo like 'etiqueta % % %'"))}
+            "select tipo from avisos.enviados where id like 'etq:%' and tipo like 'etiqueta % %'"))}
     postados = []
     for x in r.get("itens") or []:
         d = x.get("destinatario") or {}
@@ -249,6 +250,7 @@ def baixa_etiquetas_manuais() -> list:
                          "nome": (d.get("nome") or "").strip().lower().split(" ")[0]})
     if not postados:
         return []
+    postados = _selecoes_a_mao(postados)
     pedidos = shopify_client._graphql("""{ orders(first: 100, sortKey: CREATED_AT, reverse: true,
         query: "fulfillment_status:unfulfilled financial_status:paid status:open") {
         nodes { name shippingAddress { name zip } } } }""")["orders"]["nodes"]
@@ -272,6 +274,29 @@ def baixa_etiquetas_manuais() -> list:
                         {"id": f"baixa:{numero}", "t": f"enviado (etiqueta à mão {e['codigo']})"})
         print(f"#{numero}: enviado, etiqueta à mão {e['codigo']}")
     return erros
+
+
+def _selecoes_a_mao(postados: list) -> list:
+    """Seleção de influenciadora cuja etiqueta foi feita à mão (a automática
+    falhou), 07/12/2026: casa pelo CEP e pelo primeiro nome, como acima, e grava
+    etq:INF<id> para a régua seguir o rastreio. Devolve o que sobrou."""
+    with nuvem._conectar().connect() as con:
+        convites = [{"num": r[0], "cep": _digitos(r[1]), "nome": (r[2] or "").strip().lower().split(" ")[0]}
+                    for r in con.execute(text(
+                        "select c.pedido, c.dados->>'cep', c.dados->>'nome' from campanha.influ_convites c "
+                        "where c.processado_em is not null and c.pedido like 'INF%' and not c.teste "
+                        "  and not exists (select 1 from avisos.enviados e where e.id = 'etq:' || c.pedido)"))]
+    sobra = []
+    for e in postados:
+        cand = [c for c in convites if c["cep"] == e["cep"] and c["nome"] == e["nome"]]
+        if len(cand) == 1 and len([x for x in postados if x["cep"] == e["cep"] and x["nome"] == e["nome"]]) == 1:
+            with nuvem._conectar().begin() as con:
+                con.execute(text("insert into avisos.enviados (id, tipo) values (:id, :t) on conflict do nothing"),
+                            {"id": f"etq:{cand[0]['num']}", "t": f"etiqueta {e['codigo']} manual"})
+            print(f"#{cand[0]['num']}: seleção postada, etiqueta à mão {e['codigo']}")
+        else:
+            sobra.append(e)
+    return sobra
 
 
 if __name__ == "__main__":

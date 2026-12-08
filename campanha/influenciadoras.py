@@ -9,12 +9,15 @@
 Pedido do Pedro (07/12): cada influenciadora recebe um link só dela com N peças
 para escolher dentre uma lista definida para ela, sem preço e sem pagamento.
 Ela escolhe até N, com tamanho, preenche os dados e envia (site.influ_enviar,
-campanha/influenciadoras.sql). O "processar" cria o pedido na Shopify: rascunho
-com as peças pelo preço cheio, 100% de desconto, frete zero, tag
-"influenciadora", e completa como pago. O pedido segue o caminho normal: aviso
-no Telegram e régua pós-compra na versão "presente" (sem falar de compra nem de
-valores, avisos/regua). Por enquanto os convites saem por aqui; depois vira uma
-aba no portal (Pedro: "rodar umas 3 ou 4 aqui antes").
+campanha/influenciadoras.sql). O "processar" (a cada 5 minutos, quando há
+seleção esperando) confere o estoque, dá baixa nas peças pela API, faz a
+etiqueta no contrato dos Correios e manda no grupo do Telegram as peças e a
+etiqueta em PDF. Não vira pedido na Shopify (Pedro, 07/12: o e-mail da Shopify
+mostraria valor, a Olist emitiria nota e todo histórico teria de filtrar a
+tag). A régua pós-compra lê o convite processado como pedido "#INF<id>", na
+versão "presente" (sem valores nem pagamento; avisos/regua/selecao.py), e o
+rastreio segue pelos Correios até a entrega. Por enquanto os convites saem por
+aqui; depois vira uma aba no portal (Pedro: "rodar umas 3 ou 4 aqui antes").
 
 A página é igual à da sale, só sem preço (Pedro, 07/12): cada convite cria uma
 coleção oculta com as peças dela (template collection.selecao, fora da busca e
@@ -23,8 +26,9 @@ Os dois templates são cópias dos da loja, feitas pelo "instalar", sem os bloco
 de preço e de compra; o snippet annis-selecao (tema/influenciadoras) faz o resto.
 
 Nota fiscal fica de fora da automação (Pedro, 07/12): é remessa em doação,
-feita à mão na Olist. Por isso o pedido de influenciadora não entra na fila
-de nota (avisos.checar) nem no PDF do dia; etiqueta e rastreio também são à mão.
+feita à mão na Olist, e vai dentro do pacote; a etiqueta sai sem número de nota.
+Se a etiqueta automática falhar, a feita à mão no contrato é achada pelo CEP e
+pelo nome (avisos/envios.py, baixa_etiquetas_manuais).
 """
 
 import json
@@ -38,6 +42,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import novembro as nv  # noqa: E402
 import nuvem  # noqa: E402
+from avisos.regua import selecao  # noqa: E402
 import shopify_client  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
@@ -136,7 +141,7 @@ def cancelar(token: str) -> None:
     print("cancelado" if r else "nada a cancelar (link não existe, já foi enviado ou já estava cancelado)")
 
 
-# ── pedido na Shopify ────────────────────────────────────────────────────────
+# ── seleção enviada ──────────────────────────────────────────────────────────
 
 def _pegar() -> list:
     with _eng().begin() as con:
@@ -154,56 +159,126 @@ def _disponivel(variantes: list) -> dict:
             for n in d["nodes"] if n}
 
 
-def _entrada(c: dict) -> dict:
-    d = c["dados"]
-    partes = d["nome"].split(" ")
-    endereco = {"firstName": partes[0], "lastName": " ".join(partes[1:]), "address1": f"{d['rua']}, {d['numero']}",
-                "address2": " - ".join(x for x in [d.get("complemento"), d["bairro"]] if x), "city": d["cidade"],
-                "provinceCode": d["uf"], "zip": f"{d['cep'][:5]}-{d['cep'][5:]}", "countryCode": "BR",
-                "phone": "+55" + d["telefone"]}
-    return {
-        "lineItems": [{"variantId": f"gid://shopify/ProductVariant/{i['variante_id']}", "quantity": 1} for i in c["escolha"]],
-        "appliedDiscount": {"valueType": "PERCENTAGE", "value": 100.0, "title": "Seleção influenciadora"},
-        "shippingLine": {"title": c["frete"], "priceWithCurrency": {"amount": "0.00", "currencyCode": "BRL"}},
-        "email": d["email"], "phone": "+55" + d["telefone"],
-        "shippingAddress": endereco, "billingAddress": endereco,
-        "localizedFields": [{"key": "TAX_CREDENTIAL_BR", "value": d["cpf"]}],
-        "tags": [TAG],
-        "customAttributes": [{"key": "origem", "value": TAG}],
-        "note": f"Seleção de influenciadora: {c['nome']}. Nota fiscal de remessa em doação, à mão.",
-    }
-
-
 def _telegram(texto: str) -> None:
     with _eng().begin() as con:
         con.execute(text("select avisos.telegram(:t)"), {"t": texto})
 
 
+# Sem pedido na Shopify (Pedro, 07/12): baixa no estoque pela API, etiqueta no
+# contrato dos Correios na hora e aviso no grupo com a etiqueta. A régua lê o
+# convite processado (avisos/regua/selecao.py); a nota de doação é à mão.
+
+_NIVEIS = '''query($ids:[ID!]!){nodes(ids:$ids){... on ProductVariant{id inventoryItem{id
+  inventoryLevels(first:5){nodes{location{id} quantities(names:["available"]){quantity}}}}}}}'''
+_AJUSTE = '''mutation($i:InventoryAdjustQuantitiesInput!, $k:String!){inventoryAdjustQuantities(input:$i) @idempotent(key:$k){
+  inventoryAdjustmentGroup{id} userErrors{field message}}}'''
+
+
+def _marcado(marca: str) -> bool:
+    with _eng().connect() as con:
+        return con.execute(text("select 1 from avisos.enviados where id = :i"), {"i": marca}).first() is not None
+
+
+def _marcar(marca: str, tipo: str) -> None:
+    with _eng().begin() as con:
+        con.execute(text("insert into avisos.enviados (id, tipo) values (:i, :t) on conflict do nothing"), {"i": marca, "t": tipo})
+
+
+def _baixar_estoque(c: dict) -> None:
+    """Tira do disponível cada peça escolhida, uma vez por convite (marca
+    influ_baixa:<id>; a chave de idempotência protege a repetição na Shopify).
+    Precisa das permissões write_inventory e read_locations no app."""
+    marca = f"influ_baixa:{c['id']}"
+    if _marcado(marca):
+        return
+    conta = {}
+    for i in c["escolha"]:
+        conta[str(i["variante_id"])] = conta.get(str(i["variante_id"]), 0) + 1
+    nos = _g(_NIVEIS, {"ids": [f"gid://shopify/ProductVariant/{v}" for v in conta]})["nodes"]
+    mudancas = []
+    for n in nos:
+        niveis = n["inventoryItem"]["inventoryLevels"]["nodes"]
+        nivel = max(niveis, key=lambda x: x["quantities"][0]["quantity"])
+        mudancas.append({"inventoryItemId": n["inventoryItem"]["id"], "locationId": nivel["location"]["id"],
+                         "delta": -conta[n["id"].split("/")[-1]], "changeFromQuantity": nivel["quantities"][0]["quantity"]})
+    _erros(_g(_AJUSTE, {"i": {"name": "available", "reason": "promotion",
+                              "referenceDocumentUri": f"annis://influenciadora/{c['id']}", "changes": mudancas},
+                        "k": f"influ-baixa-{c['id']}"}), "inventoryAdjustQuantities")
+    _marcar(marca, "estoque baixado")
+
+
+def _etiqueta(c: dict, pedido: dict, pasta: str):
+    """Pré-postagem no contrato, sem nota (a de doação é feita depois, à mão, e
+    vai dentro do pacote). Devolve (código, pdf ou None se já existia)."""
+    from avisos import etiqueta
+    num = selecao.numero(c["id"])
+    feito = etiqueta._ja_tem(num)
+    if feito:
+        return feito.split()[1], None
+    if not etiqueta.configurado():
+        raise RuntimeError("etiqueta automática desligada (CORREIOS_* no workflow)")
+    corpo = etiqueta.montar_prepostagem(pedido, {"numero": 0})
+    for k in ("numeroNotaFiscal", "chaveNFe"):
+        corpo.pop(k, None)
+    corpo["observacao"] = f"Seleção {num}"
+    pre = etiqueta._correios("POST", "/v1/prepostagens", json=corpo)
+    codigo = pre["codigoObjeto"]
+    # "etiqueta <código> <pré-postagem>", sem a nota: fica fora do PDF do dia e
+    # da baixa na Shopify (envios.py), que pedem os três campos.
+    etiqueta._anotar(num, f"{codigo} {pre['id']}")
+    pdf = os.path.join(pasta, f"Etiqueta {codigo}.pdf")
+    etiqueta.etiqueta_pdf(pre["id"], pdf)
+    return codigo, pdf
+
+
 def processar(simular: bool = False) -> None:
+    import tempfile
+    from avisos import danfe, etiqueta
     convites = _pegar() if not simular else _pendentes()
     for c in convites:
+        num = selecao.numero(c["id"])
         try:
             disp = _disponivel([i["variante_id"] for i in c["escolha"]])
             faltam = [f"{i['titulo']} {i['tamanho']}" for i in c["escolha"] if not disp.get(str(i["variante_id"]))]
             if faltam:
                 raise RuntimeError("esgotou depois da escolha: " + ", ".join(faltam))
-            entrada = _entrada(c)
-            print(f"{c['nome']}: " + ", ".join(f"{i['titulo']} {i['tamanho']}" for i in c["escolha"]))
+            pedido = selecao.como_pedido(c, selecao.variantes([i["variante_id"] for i in c["escolha"]]))
+            linhas = []
+            for li in pedido["lineItems"]["nodes"]:
+                dp = etiqueta._dias_producao(li)
+                linhas.append(f"- {li['title']}{' ' + li['variantTitle'] if li['variantTitle'] else ''}"
+                              f"{f' (sob encomenda, {dp} dias úteis)' if dp else ''}")
+            print(f"{c['nome']} ({num}):\n" + "\n".join(linhas))
             if simular:
-                print(json.dumps({k: v for k, v in entrada.items() if k not in ("localizedFields",)}, ensure_ascii=False)[:600])
+                corpo = etiqueta.montar_prepostagem(pedido, {"numero": 0})
+                print("  etiqueta:", corpo["codigoServico"], corpo.get("prazoPostagem", "validade padrão"),
+                      corpo["destinatario"]["endereco"]["cidade"], corpo["destinatario"]["endereco"]["uf"])
                 continue
-            r = _erros(_g('mutation($i:DraftOrderInput!){draftOrderCreate(input:$i){draftOrder{id} userErrors{field message}}}',
-                          {"i": entrada}), "draftOrderCreate")
-            rascunho = r["draftOrder"]["id"]
-            r = _erros(_g('mutation($id:ID!){draftOrderComplete(id:$id){draftOrder{order{id name totalPriceSet{shopMoney{amount}}}} '
-                          'userErrors{field message}}}', {"id": rascunho}), "draftOrderComplete")
-            pedido = r["draftOrder"]["order"]
-            if float(pedido["totalPriceSet"]["shopMoney"]["amount"]) != 0:
-                _telegram(f"Atenção: pedido {pedido['name']} da seleção de {c['nome']} saiu com total diferente de zero. Conferir na Shopify.")
-            with _eng().begin() as con:
-                con.execute(text("update campanha.influ_convites set processado_em = now(), processando = null, pedido = :p where id = :id"),
-                            {"p": pedido["name"], "id": c["id"]})
-            print(f"  pedido {pedido['name']}")
+            pend = []
+            try:
+                _baixar_estoque(c)
+            except Exception as e:
+                pend.append(f"Estoque NÃO baixou ({str(e)[:150]}): baixar à mão na Shopify.")
+            with tempfile.TemporaryDirectory() as pasta:
+                codigo, pdf = None, None
+                try:
+                    codigo, pdf = _etiqueta(c, pedido, pasta)
+                except Exception as e:
+                    pend.append(f"Etiqueta NÃO saiu ({str(e)[:150]}): fazer à mão no contrato; "
+                                "a postagem é achada pelo CEP e pelo nome.")
+                with _eng().begin() as con:
+                    con.execute(text("update campanha.influ_convites set processado_em = now(), processando = null, pedido = :p "
+                                     "where id = :id"), {"p": num, "id": c["id"]})
+                d = c["dados"]
+                texto = "\n".join([f"Seleção de influenciadora: {c['nome']} (#{num})", *linhas,
+                                   f"{c['frete']} para {d['nome']}, {d['cidade']}/{d['uf']}",
+                                   f"Etiqueta {codigo}{' em anexo' if pdf else ''}" if codigo else "Sem etiqueta",
+                                   "Falta: nota de remessa em doação na Olist (à mão), separar e postar.", *pend])
+                if pdf:
+                    danfe.telegram(pdf, os.path.basename(pdf), texto[:1000])
+                else:
+                    danfe.mensagem(texto)
+            print(f"  {num}: etiqueta {codigo or '-'}" + ("".join("\n  " + x for x in pend)))
         except Exception as e:
             print(f"  ERRO {c['nome']}: {e}")
             if simular:
@@ -211,7 +286,7 @@ def processar(simular: bool = False) -> None:
             with _eng().begin() as con:
                 con.execute(text("update campanha.influ_convites set erro = :e, processando = null where id = :id"),
                             {"e": str(e)[:500], "id": c["id"]})
-            _telegram(f"Seleção de influenciadora ({c['nome']}) não virou pedido: {str(e)[:300]}")
+            _telegram(f"Seleção de influenciadora ({c['nome']}) não foi processada: {str(e)[:300]}")
 
 
 def _pendentes() -> list:

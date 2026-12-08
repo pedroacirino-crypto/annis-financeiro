@@ -4,9 +4,9 @@
 -- escolher dentre uma lista definida para ela. A página (annis.store/pages/selecao,
 -- tema/influenciadoras/page.selecao.liquid) mostra as peças sem preço, ela escolhe
 -- até N com tamanho, preenche nome, contato, CPF e endereço, e envia. Não há
--- pagamento: o campanha/influenciadoras.py cria o pedido na Shopify com 100% de
--- desconto e frete grátis, marcado como pago, com a tag "influenciadora". Dali em
--- diante o pedido segue o caminho normal (Telegram, régua em versão "presente").
+-- pagamento nem pedido na Shopify (Pedro, 07/12): o campanha/influenciadoras.py dá
+-- baixa no estoque, faz a etiqueta no contrato dos Correios e avisa no Telegram; a
+-- régua lê o convite como pedido "#INF<id>", na versão "presente".
 --
 -- A página grava pela chave publicável, só pelas funções do esquema site.
 -- Dados pessoais ficam só no banco, nunca no repositório.
@@ -53,7 +53,7 @@ $$;
 
 -- Envio da escolha. Confere o link, o número de peças, se cada peça está na lista
 -- dela e os dados de entrega; a disponibilidade do tamanho o processador confere
--- de novo na Shopify antes de criar o pedido.
+-- de novo na Shopify antes de dar baixa.
 create or replace function site.influ_enviar(token text, escolha jsonb, dados jsonb)
 returns jsonb
 language plpgsql security definer set search_path = '' as $$
@@ -121,7 +121,7 @@ end $$;
 revoke all on function site.influ_convite(text), site.influ_enviar(text, jsonb, jsonb) from public;
 grant execute on function site.influ_convite(text), site.influ_enviar(text, jsonb, jsonb) to anon;
 
--- Agendamento: o processador cria o pedido na Shopify (workflow influenciadoras.yml).
+-- Agendamento: o processador (workflow influenciadoras.yml) dá baixa, faz a etiqueta e avisa.
 -- Só dispara o workflow quando há seleção esperando, para não rodar o Actions à toa.
 select cron.schedule('annis-influenciadoras', '*/5 * * * *', $$
   select avisos.disparar_workflow('influenciadoras.yml', null)

@@ -17,6 +17,9 @@ Variáveis:
                    da contato@, um filtro põe essas cópias no marcador Régua/Enviados)
     GMAIL_SENHA_APP, PAGARME_SECRET_KEY, SHOPIFY_*, CORREIOS_*, TELEGRAM_*, SUPABASE_URL_BANCO
 
+Seleção de influenciadora (07/12/2026): entra como pedido "#INF<id>" lido do
+convite (avisos/regua/selecao.py), sem pedido na Shopify, na versão "presente".
+
 Regras de envio, além das do plano:
 - o 0 é da Shopify e não sai daqui;
 - 3, 5 e 9 só entre 9h e 20h; o 4 (Telegram) também;
@@ -45,7 +48,7 @@ import nuvem  # noqa: E402
 import pagarme_client  # noqa: E402
 import shopify_client  # noqa: E402
 from avisos import danfe, etiqueta, gmail  # noqa: E402
-from avisos.regua import modelos, plano  # noqa: E402
+from avisos.regua import modelos, plano, selecao  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 TZ = plano.TZ
@@ -101,7 +104,11 @@ def pedidos() -> list:
         # Reembolso total conta como cancelado: a régua para.
         if o["displayFinancialStatus"] == "REFUNDED" and o["refunds"] and not o["cancelledAt"]:
             o["cancelledAt"] = o["refunds"][-1]["createdAt"]
-    return [o for o in nodes if not o["test"] and plano.local(o["createdAt"]) >= desde]
+    loja = [o for o in nodes if not o["test"] and plano.local(o["createdAt"]) >= desde]
+    # Seleção de influenciadora (07/12/2026): não tem pedido na Shopify, vem do
+    # convite processado (avisos/regua/selecao.py), na versão "presente".
+    with _con().connect() as con:
+        return loja + selecao.pedidos(con, desde)
 
 
 def enviados(con) -> dict:

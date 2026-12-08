@@ -1,6 +1,6 @@
-# Seleção de influenciadoras (07/12/2026): a escolha enviada pela página
-# annis.store/pages/selecao vira pedido de R$ 0 na Shopify, com a tag
-# "influenciadora" (campanha/influenciadoras.py). Disparado pelo pg_cron do
+# Seleção de influenciadoras (07/12/2026): a escolha enviada pela página da
+# influenciadora dá baixa no estoque, gera a etiqueta no contrato dos Correios e
+# vai para o grupo do Telegram, sem pedido na Shopify (campanha/influenciadoras.py). Disparado pelo pg_cron do
 # Supabase a cada 5 min, só quando há seleção esperando (job annis-influenciadoras,
 # campanha/influenciadoras.sql).
 name: Seleção de influenciadoras
@@ -37,6 +37,12 @@ jobs:
           SHOPIFY_LOJA: ${{ secrets.SHOPIFY_LOJA }}
           SHOPIFY_CLIENT_ID: ${{ secrets.SHOPIFY_CLIENT_ID }}
           SHOPIFY_CLIENT_SECRET: ${{ secrets.SHOPIFY_CLIENT_SECRET }}
+          CORREIOS_USUARIO: ${{ secrets.CORREIOS_USUARIO }}
+          CORREIOS_CODIGO_ACESSO: ${{ secrets.CORREIOS_CODIGO_ACESSO }}
+          CORREIOS_CARTAO: ${{ secrets.CORREIOS_CARTAO }}
+          CORREIOS_AMBIENTE: ${{ vars.CORREIOS_AMBIENTE }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python campanha/influenciadoras.py processar ${{ inputs.simular == 'sim' && '--simular' || '' }}
 
       - name: Avisar no grupo se falhar
@@ -49,4 +55,4 @@ jobs:
           curl -s -o /dev/null --retry 3 --connect-timeout 10 \
             "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
             --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
-            --data-urlencode "text=Seleção de influenciadora deu erro ao virar pedido. Detalhe: ${LINK}"
+            --data-urlencode "text=Seleção de influenciadora deu erro ao ser processada. Detalhe: ${LINK}"
