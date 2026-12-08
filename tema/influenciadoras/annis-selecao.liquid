@@ -321,7 +321,7 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
       vagas += s
         ? '<li class="sel-vaga' + (s.handle === novo ? " novo" : "") + '"><img src="' + esc(img(s.foto, 160)) + '" alt=""><div><div class="t">' + esc(s.titulo) +
           '</div><div class="s">Tamanho ' + esc(s.tamanho) + '</div></div>' + (enviada ? "<span></span>" : '<button type="button" data-k="' + k + '" aria-label="Tirar ' + esc(s.titulo) + '">&times;</button>') + "</li>"
-        : '<li class="sel-vaga"><span class="sel-vazia"></span><div class="livre">Vaga livre</div><span></span></li>';
+        : '<li class="sel-vaga"><span class="sel-vazia"></span><div class="livre">Escolha uma peça</div><span></span></li>';
     }
     $("sel-vagas").innerHTML = vagas;
     $("sel-vagas").querySelectorAll("button[data-k]").forEach(function (b) { b.onclick = function () { tirar(+b.dataset.k); }; });
