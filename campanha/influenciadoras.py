@@ -114,7 +114,10 @@ def _link_curto(colecao: str, token: str) -> str:
         k += 1
         caminho = f"{base}-{k}"
     _erros(_g('mutation($r:UrlRedirectInput!){urlRedirectCreate(urlRedirect:$r){urlRedirect{id} userErrors{field message}}}',
-              {"r": {"path": caminho, "target": "/" + LINK.format(colecao, token).split("/", 3)[3]}}), "urlRedirectCreate")
+              {"r": {"path": caminho, "target": "/" + LINK.format(colecao, token).split("/", 3)[3]
+                                  # preview_theme_id vazio tira o navegador de prévia de outro tema (07/12:
+                                  # o Chrome do Pedro abriu o "Atelier teste", que não tem a página da seleção).
+                                  + "&preview_theme_id="}}), "urlRedirectCreate")
     return "annis.store" + caminho
 
 
