@@ -6,7 +6,9 @@ impressos, seguido do status dos pedidos de hoje (o que tem de ser postado
 hoje, o que está atrasado e o que está em produção). Primeiro as etiquetas, 4 por folha (layout padrão dos Correios),
 depois as DANFEs na mesma ordem, para casar etiqueta e nota na hora de
 embalar. Pedido pago depois das 12h fica para o dia útil seguinte; fim de
-semana e feriado nacional não têm PDF.
+semana e feriado nacional não têm PDF. Seleção de influenciadora (#INF<id>,
+07/12/2026) entra depois dos pedidos, só com a etiqueta: a nota de doação é à
+mão, e a lista do PDF avisa.
 
 A baixa na Shopify (pedido marcado como enviado, com rastreio e sem e-mail
 para a cliente) não acontece aqui: só depois que os Correios registram a
@@ -54,19 +56,36 @@ def dia_util(d: dt.date) -> bool:
     return d.weekday() < 5 and d.isoformat() not in FERIADOS
 
 
+def _selecao(numero: str) -> bool:
+    """Seleção de influenciadora (07/12/2026): INF<id>, sem pedido na Shopify e
+    sem nota (a de doação é à mão); a etiqueta é "etiqueta <código> <pré-postagem>"."""
+    return numero.startswith("INF")
+
+
 def pendentes() -> list:
-    """Pedidos com etiqueta automática e ainda fora de um PDF do dia."""
+    """Pedidos e seleções com etiqueta automática e ainda fora de um PDF do dia."""
     with nuvem._conectar().connect() as con:
         rows = con.execute(text("""
             select substr(e.id, 5), e.tipo from avisos.enviados e
-            where e.id like 'etq:%' and e.tipo like 'etiqueta % % %'
+            where e.id like 'etq:%' and (e.tipo like 'etiqueta % % %' or (e.id like 'etq:INF%' and e.tipo like 'etiqueta % %'))
+              and e.tipo not like '% manual'
               and not exists (select 1 from avisos.enviados p where p.id = 'pdfdia:' || substr(e.id, 5))
         """)).fetchall()
     saida = []
     for numero, tipo in rows:
-        _, codigo, id_pre, id_nota = tipo.split()[:4]
-        saida.append({"numero": numero, "codigo": codigo, "id_pre": id_pre, "id_nota": id_nota})
-    return sorted(saida, key=lambda p: int(p["numero"]))
+        partes = tipo.split()
+        saida.append({"numero": numero, "codigo": partes[1], "id_pre": partes[2],
+                      "id_nota": None if _selecao(numero) else partes[3]})
+    return sorted(saida, key=lambda p: (_selecao(p["numero"]), int(p["numero"].lstrip("INF"))))
+
+
+def _convite(numero: str) -> dict:
+    """A seleção no formato que o PDF do dia lê do pedido da Shopify."""
+    with nuvem._conectar().connect() as con:
+        c = con.execute(text("select nome, frete, processado_em, dados->>'nome' from campanha.influ_convites "
+                             "where pedido = :p"), {"p": numero}).first()
+    return {"createdAt": c[2].isoformat(), "shippingAddress": {"name": c[3]},
+            "shippingLines": {"nodes": [{"title": c[1]}]}, "selecao": c[0]}
 
 
 def pago_ate(pedido: dict, limite: dt.datetime) -> bool:
@@ -122,7 +141,7 @@ def main(forcar: bool = False) -> None:
 
     lista = []
     for p in pendentes():
-        pedido = etiqueta.pedido_shopify(p["numero"])
+        pedido = _convite(p["numero"]) if _selecao(p["numero"]) else etiqueta.pedido_shopify(p["numero"])
         if pago_ate(pedido, limite):
             lista.append({**p, "pedido": pedido})
     if not lista:
@@ -139,6 +158,8 @@ def main(forcar: bool = False) -> None:
         partes.append(etq)
         navegador = pw.chromium.launch()
         for p in lista:
+            if not p["id_nota"]:  # seleção de influenciadora: nota de doação à mão
+                continue
             link = danfe.olist("nota.fiscal.obter.link", id=p["id_nota"])["link_nfe"]
             arq = os.path.join(pasta, f"nf_{p['numero']}.pdf")
             danfe.pdf_da_danfe(navegador, link, arq)
@@ -160,7 +181,9 @@ def main(forcar: bool = False) -> None:
         for i, p in enumerate(lista, 1):
             nome_cli = ((p["pedido"].get("shippingAddress") or {}).get("name") or "").strip().title()
             servico = ((p["pedido"].get("shippingLines") or {}).get("nodes") or [{}])[0].get("title", "")
-            linhas.append(f"{i}. #{p['numero']} · {nome_cli} · {servico} {p['codigo']}")
+            sel = p["pedido"].get("selecao")
+            linhas.append(f"{i}. #{p['numero']} · {nome_cli} · {servico} {p['codigo']}"
+                          + (f" · seleção {sel}, sem nota: imprimir a de doação" if sel else ""))
         texto = "\n".join(linhas)
         if len(texto) <= 1000:
             danfe.telegram(final, nome, texto)
@@ -186,15 +209,18 @@ def baixa() -> None:
     with nuvem._conectar().connect() as con:
         rows = con.execute(text("""
             select substr(e.id, 5), e.tipo from avisos.enviados e
-            where e.id like 'etq:%' and e.tipo like 'etiqueta % % %'
+            where e.id like 'etq:%' and (e.tipo like 'etiqueta % % %' or (e.id like 'etq:INF%' and e.tipo like 'etiqueta % %'))
+              and e.tipo not like '% manual'
               and not exists (select 1 from avisos.enviados b where b.id = 'baixa:' || substr(e.id, 5))
         """)).fetchall()
     erros = []
     for numero, tipo in rows:
-        _, codigo, id_pre, _nota = tipo.split()[:4]
+        _, codigo, id_pre = tipo.split()[:3]
         itens = etiqueta._correios("GET", "/v2/prepostagens", params={"id": id_pre}).get("itens") or [{}]
         status = itens[0].get("statusAtual")
-        if status == 3:
+        if status == 3 and _selecao(numero):  # sem pedido na Shopify: só anota a postagem
+            marca = "enviado (postado nos Correios)"
+        elif status == 3:
             try:
                 etiqueta.rastreio_na_shopify(etiqueta.pedido_shopify(numero), codigo)
             except Exception as erro:
@@ -291,8 +317,9 @@ def _selecoes_a_mao(postados: list) -> list:
         cand = [c for c in convites if c["cep"] == e["cep"] and c["nome"] == e["nome"]]
         if len(cand) == 1 and len([x for x in postados if x["cep"] == e["cep"] and x["nome"] == e["nome"]]) == 1:
             with nuvem._conectar().begin() as con:
-                con.execute(text("insert into avisos.enviados (id, tipo) values (:id, :t) on conflict do nothing"),
-                            {"id": f"etq:{cand[0]['num']}", "t": f"etiqueta {e['codigo']} manual"})
+                con.execute(text("insert into avisos.enviados (id, tipo) values (:id, :t), (:b, :tb) on conflict do nothing"),
+                            {"id": f"etq:{cand[0]['num']}", "t": f"etiqueta {e['codigo']} manual",
+                             "b": f"baixa:{cand[0]['num']}", "tb": f"enviado (etiqueta à mão {e['codigo']})"})
             print(f"#{cand[0]['num']}: seleção postada, etiqueta à mão {e['codigo']}")
         else:
             sobra.append(e)

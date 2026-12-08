@@ -542,6 +542,14 @@ begin
       where n ->> 'cancelledAt' is null and not coalesce((n ->> 'test')::boolean, false)
         and not exists (select 1 from avisos.enviados e
                         where e.id = 'baixa:' || ltrim(n ->> 'name', '#') and e.tipo like 'enviado%')
+      -- Seleção de influenciadora (07/12/2026): não tem pedido na Shopify; entra
+      -- pelo convite processado, até a baixa marcar a postagem (envios.py).
+      union all
+      select '#' || c.pedido, c.enviado_em at time zone fuso,
+             initcap(lower(coalesce(c.dados ->> 'nome', c.nome))) || ' (seleção)', c.frete, coalesce(c.dias_producao, 0)
+      from campanha.influ_convites c
+      where c.processado_em is not null and c.pedido like 'INF%' and not c.teste and c.cancelado_em is null
+        and not exists (select 1 from avisos.enviados e where e.id = 'baixa:' || c.pedido and e.tipo like 'enviado%')
     ), b as (
       -- Sob encomenda conta a produção a partir do dia da compra, sem o corte
       -- das 12h: é a mesma conta do checkout (Frenet, 13/10/2026), postar em

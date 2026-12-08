@@ -34,6 +34,9 @@ alter table campanha.influ_convites add column if not exists colecao text;
 -- Convite de teste (prévia do Pedro), 07/12: o envio mostra a tela final sem
 -- validar nem gravar nada, então nunca vira pedido e o link pode ser testado de novo.
 alter table campanha.influ_convites add column if not exists teste boolean not null default false;
+-- Dias úteis de produção da seleção (peça sob encomenda), gravado ao processar,
+-- para o status dos pedidos (avisos.status_pedidos) contar o prazo de postagem.
+alter table campanha.influ_convites add column if not exists dias_producao int;
 
 -- O que a página precisa para abrir: nome, N e peças. Link cancelado devolve só
 -- o estado; link já usado devolve também a escolha, para ela ver sem mudar.

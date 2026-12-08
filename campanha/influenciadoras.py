@@ -11,8 +11,8 @@ para escolher dentre uma lista definida para ela, sem preço e sem pagamento.
 Ela escolhe até N, com tamanho, preenche os dados e envia (site.influ_enviar,
 campanha/influenciadoras.sql). O "processar" (a cada 5 minutos, quando há
 seleção esperando) confere o estoque, dá baixa nas peças pela API, faz a
-etiqueta no contrato dos Correios e manda no grupo do Telegram as peças e a
-etiqueta em PDF. Não vira pedido na Shopify (Pedro, 07/12: o e-mail da Shopify
+etiqueta no contrato dos Correios (impressa no PDF do dia, sem nota) e avisa
+no grupo do Telegram com as peças. Não vira pedido na Shopify (Pedro, 07/12: o e-mail da Shopify
 mostraria valor, a Olist emitiria nota e todo histórico teria de filtrar a
 tag). A régua pós-compra lê o convite processado como pedido "#INF<id>", na
 versão "presente" (sem valores nem pagamento; avisos/regua/selecao.py), e o
@@ -207,14 +207,15 @@ def _baixar_estoque(c: dict) -> None:
     _marcar(marca, "estoque baixado")
 
 
-def _etiqueta(c: dict, pedido: dict, pasta: str):
+def _etiqueta(c: dict, pedido: dict) -> str:
     """Pré-postagem no contrato, sem nota (a de doação é feita depois, à mão, e
-    vai dentro do pacote). Devolve (código, pdf ou None se já existia)."""
+    vai dentro do pacote). O rótulo sai no PDF do dia (avisos/envios.py), junto
+    com os pedidos da loja. Devolve o código do objeto."""
     from avisos import etiqueta
     num = selecao.numero(c["id"])
     feito = etiqueta._ja_tem(num)
     if feito:
-        return feito.split()[1], None
+        return feito.split()[1]
     if not etiqueta.configurado():
         raise RuntimeError("etiqueta automática desligada (CORREIOS_* no workflow)")
     corpo = etiqueta.montar_prepostagem(pedido, {"numero": 0})
@@ -222,17 +223,13 @@ def _etiqueta(c: dict, pedido: dict, pasta: str):
         corpo.pop(k, None)
     corpo["observacao"] = f"Seleção {num}"
     pre = etiqueta._correios("POST", "/v1/prepostagens", json=corpo)
-    codigo = pre["codigoObjeto"]
-    # "etiqueta <código> <pré-postagem>", sem a nota: fica fora do PDF do dia e
-    # da baixa na Shopify (envios.py), que pedem os três campos.
-    etiqueta._anotar(num, f"{codigo} {pre['id']}")
-    pdf = os.path.join(pasta, f"Etiqueta {codigo}.pdf")
-    etiqueta.etiqueta_pdf(pre["id"], pdf)
-    return codigo, pdf
+    # "etiqueta <código> <pré-postagem>", sem a nota: o PDF do dia imprime a
+    # etiqueta sem DANFE e a baixa marca a postagem sem ir à Shopify (envios.py).
+    etiqueta._anotar(num, f"{pre['codigoObjeto']} {pre['id']}")
+    return pre["codigoObjeto"]
 
 
 def processar(simular: bool = False) -> None:
-    import tempfile
     from avisos import danfe, etiqueta
     convites = _pegar() if not simular else _pendentes()
     for c in convites:
@@ -259,26 +256,22 @@ def processar(simular: bool = False) -> None:
                 _baixar_estoque(c)
             except Exception as e:
                 pend.append(f"Estoque NÃO baixou ({str(e)[:150]}): baixar à mão na Shopify.")
-            with tempfile.TemporaryDirectory() as pasta:
-                codigo, pdf = None, None
-                try:
-                    codigo, pdf = _etiqueta(c, pedido, pasta)
-                except Exception as e:
-                    pend.append(f"Etiqueta NÃO saiu ({str(e)[:150]}): fazer à mão no contrato; "
-                                "a postagem é achada pelo CEP e pelo nome.")
-                with _eng().begin() as con:
-                    con.execute(text("update campanha.influ_convites set processado_em = now(), processando = null, pedido = :p "
-                                     "where id = :id"), {"p": num, "id": c["id"]})
-                d = c["dados"]
-                texto = "\n".join([f"Seleção de influenciadora: {c['nome']} (#{num})", *linhas,
-                                   f"{c['frete']} para {d['nome']}, {d['cidade']}/{d['uf']}",
-                                   f"Etiqueta {codigo}{' em anexo' if pdf else ''}" if codigo else "Sem etiqueta",
-                                   "Falta: nota de remessa em doação na Olist (à mão), separar e postar.", *pend])
-                if pdf:
-                    danfe.telegram(pdf, os.path.basename(pdf), texto[:1000])
-                else:
-                    danfe.mensagem(texto)
-            print(f"  {num}: etiqueta {codigo or '-'}" + ("".join("\n  " + x for x in pend)))
+            codigo = None
+            try:
+                codigo = _etiqueta(c, pedido)
+            except Exception as e:
+                pend.append(f"Etiqueta NÃO saiu ({str(e)[:150]}): fazer à mão no contrato; "
+                            "a postagem é achada pelo CEP e pelo nome.")
+            dp = max([etiqueta._dias_producao(li) for li in pedido["lineItems"]["nodes"]], default=0)
+            with _eng().begin() as con:
+                con.execute(text("update campanha.influ_convites set processado_em = now(), processando = null, pedido = :p, "
+                                 "dias_producao = :dp where id = :id"), {"p": num, "dp": dp, "id": c["id"]})
+            d = c["dados"]
+            danfe.mensagem("\n".join([f"Seleção de influenciadora: {c['nome']} (#{num})", *linhas,
+                                       f"{c['frete']} para {d['nome']}, {d['cidade']}/{d['uf']}",
+                                       f"Etiqueta {codigo}: sai no PDF do dia, sem nota." if codigo else "Sem etiqueta.",
+                                       "Falta: nota de remessa em doação na Olist (à mão).", *pend]))
+            print(f"  {num}: etiqueta {codigo or '-'}" + "".join("\n  " + x for x in pend))
         except Exception as e:
             print(f"  ERRO {c['nome']}: {e}")
             if simular:
