@@ -1,6 +1,6 @@
 """Seleção de influenciadoras na Shopify, 07/12/2026.
 
-    python campanha/influenciadoras.py convidar "Nome" N handle1 handle2 ... [--pac]
+    python campanha/influenciadoras.py convidar "Nome" N handle1 handle2 ... [--sedex]   (padrão PAC)
     python campanha/influenciadoras.py listar
     python campanha/influenciadoras.py cancelar <token>
     python campanha/influenciadoras.py processar [--simular]
@@ -77,7 +77,7 @@ def _ordem_shop(handles: list) -> list:
     return sorted(dict.fromkeys(handles), key=lambda h: shop.index(h) if h in shop else len(shop))
 
 
-def convidar(nome: str, n: int, handles: list, frete: str = "Sedex") -> str:
+def convidar(nome: str, n: int, handles: list, frete: str = "PAC") -> str:
     handles = _ordem_shop(handles)
     pecas = []
     for h in handles:
@@ -356,7 +356,7 @@ if __name__ == "__main__":
     acao = a[0] if a else ""
     if acao == "convidar" and len(a) >= 4:
         resto = [x for x in a[3:] if not x.startswith("--")]
-        convidar(a[1], int(a[2]), resto, "PAC" if "--pac" in a else "Sedex")
+        convidar(a[1], int(a[2]), resto, "Sedex" if "--sedex" in a else "PAC")  # PAC é o padrão (Pedro, 07/12)
     elif acao == "listar":
         listar()
     elif acao == "cancelar" and len(a) == 2:

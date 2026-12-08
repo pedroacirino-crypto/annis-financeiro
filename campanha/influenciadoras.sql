@@ -17,7 +17,7 @@ create table if not exists campanha.influ_convites (
   nome          text not null,                 -- como a Annis chama a influenciadora (interno)
   n             int  not null check (n between 1 and 20),
   pecas         jsonb not null,                -- [{handle, titulo, guia}] na ordem da vitrine
-  frete         text not null default 'Sedex', -- Sedex ou PAC, título igual ao do checkout
+  frete         text not null default 'PAC',   -- PAC (padrão, Pedro 07/12) ou Sedex, título igual ao do checkout
   criado_em     timestamptz not null default now(),
   cancelado_em  timestamptz,
   enviado_em    timestamptz,
@@ -37,6 +37,7 @@ alter table campanha.influ_convites add column if not exists teste boolean not n
 -- Dias úteis de produção da seleção (peça sob encomenda), gravado ao processar,
 -- para o status dos pedidos (avisos.status_pedidos) contar o prazo de postagem.
 alter table campanha.influ_convites add column if not exists dias_producao int;
+alter table campanha.influ_convites alter column frete set default 'PAC';
 
 -- O que a página precisa para abrir: nome, N e peças. Link cancelado devolve só
 -- o estado; link já usado devolve também a escolha, para ela ver sem mudar.
