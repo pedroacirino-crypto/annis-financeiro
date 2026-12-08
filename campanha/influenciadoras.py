@@ -65,7 +65,15 @@ def _eng():
 
 # ── convites ─────────────────────────────────────────────────────────────────
 
+def _ordem_shop(handles: list) -> list:
+    """Põe as peças na ordem da aba Shop (coleção shop, ordem manual); as que não estão lá vão para o fim."""
+    shop = [n["handle"] for n in _g('query{collectionByHandle(handle:"shop"){products(first:250,sortKey:COLLECTION_DEFAULT)'
+                                     '{nodes{handle}}}}')["collectionByHandle"]["products"]["nodes"]]
+    return sorted(dict.fromkeys(handles), key=lambda h: shop.index(h) if h in shop else len(shop))
+
+
 def convidar(nome: str, n: int, handles: list, frete: str = "Sedex") -> str:
+    handles = _ordem_shop(handles)
     pecas = []
     for h in handles:
         p = _g('''query($h:String!){productByHandle(handle:$h){title status totalInventory
