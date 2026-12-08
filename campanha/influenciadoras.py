@@ -118,7 +118,7 @@ def _link_curto(colecao: str, token: str) -> str:
                                   # preview_theme_id vazio tira o navegador de prévia de outro tema (07/12:
                                   # o Chrome do Pedro abriu o "Atelier teste", que não tem a página da seleção).
                                   + "&preview_theme_id="}}), "urlRedirectCreate")
-    return "annis.store" + caminho
+    return "https://annis.store" + caminho  # sem https o iPhone não reconhece .store como link (Pedro, 07/12)
 
 
 def _criar_colecao(handles: list, nome: str) -> str:
