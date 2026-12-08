@@ -262,8 +262,10 @@ body:not(.sel-pronto) .shopify-section[id$="__section"] .text-block { visibility
       var l = i.closest("li") || i.parentElement; if (l) l.style.display = "none";
     });
     var col = (conv && conv.colecao) || sessionStorage.getItem("selecao_colecao");
-    if (col && token) document.querySelectorAll("header a.header-logo, header a[href='/']").forEach(function (a) {
+    // data-sel-logo: o link já trocado continua sendo achado, se a coleção mudar de endereço.
+    if (col && token) document.querySelectorAll("header a.header-logo, header a[href='/'], header a[data-sel-logo]").forEach(function (a) {
       var u = "/collections/" + col + "?c=" + encodeURIComponent(token);
+      a.setAttribute("data-sel-logo", "");
       if (a.getAttribute("href") !== u) a.setAttribute("href", u);
     });
     if (!token) return;

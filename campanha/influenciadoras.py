@@ -37,6 +37,7 @@ import os
 import re
 import secrets
 import sys
+import unicodedata
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -94,7 +95,7 @@ def convidar(nome: str, n: int, handles: list, frete: str = "PAC") -> str:
     if n > len(pecas):
         raise SystemExit(f"N = {n} é maior que a lista ({len(pecas)} peças)")
     token = secrets.token_urlsafe(9)
-    colecao = _criar_colecao(handles)
+    colecao = _criar_colecao(handles, nome)
     with _eng().begin() as con:
         con.execute(text("insert into campanha.influ_convites (token, nome, n, pecas, frete, colecao) "
                          "values (:t, :nome, :n, cast(:p as jsonb), :f, :c)"),
@@ -104,11 +105,17 @@ def convidar(nome: str, n: int, handles: list, frete: str = "PAC") -> str:
     return link
 
 
-def _criar_colecao(handles: list) -> str:
+def _criar_colecao(handles: list, nome: str) -> str:
     """Coleção manual com as peças do convite, na ordem dada, publicada na loja mas
-    fora da busca e do sitemap (seo.hidden). O endereço não dá para adivinhar."""
+    fora da busca e do sitemap (seo.hidden)."""
     ids = [_g('query($h:String!){productByHandle(handle:$h){id}}', {"h": h})["productByHandle"]["id"] for h in handles]
-    handle = "selecao-" + secrets.token_hex(4)
+    # Endereço com o nome dela (Pedro, 07/12): selecao-esther; se já existir, -2, -3...
+    # Quem protege o envio é o token (?c=), não o endereço.
+    base = "selecao-" + (re.sub(r"[^a-z0-9]+", "-", unicodedata.normalize("NFKD", nome).encode("ascii", "ignore").decode().lower()).strip("-") or "convite")
+    handle, k = base, 1
+    while _g('query($h:String!){collectionByHandle(handle:$h){id}}', {"h": handle})["collectionByHandle"]:
+        k += 1
+        handle = f"{base}-{k}"
     c = _erros(_g('mutation($c:CollectionInput!){collectionCreate(input:$c){collection{id handle} userErrors{field message}}}',
                   {"c": {"title": TITULO_COLECAO, "handle": handle, "templateSuffix": "selecao", "sortOrder": "MANUAL",
                          "products": ids, "seo": {"title": TITULO_COLECAO},
