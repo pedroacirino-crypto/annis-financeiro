@@ -1,0 +1,66 @@
+# Tira o aviso "Envio a partir de 16/12" das descrições (campanha/envio_1612.py).
+#
+# Sem agendamento aqui (o do GitHub atrasa horas): quem dispara é o pg_cron do
+# Supabase às 6h de 16/12 (campanha/envio_1612.sql). A trava de data impede que
+# o disparo do ano que vem mexa em alguma coisa.
+name: Aviso envio 16/12
+
+on:
+  workflow_dispatch:
+    inputs:
+      acao:
+        description: "retirar, aplicar ou status"
+        required: true
+        default: "status"
+      forcar:
+        description: "Rodar fora de 16/12 (sim/nao)"
+        required: false
+        default: "nao"
+
+jobs:
+  aviso:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Preparar
+        run: pip install --quiet requests sqlalchemy psycopg2-binary
+
+      - name: Conferir a data
+        if: inputs.acao == 'retirar' && inputs.forcar != 'sim'
+        run: |
+          hoje=$(TZ=America/Sao_Paulo date +%Y-%m-%d)
+          if [ "$hoje" != "2026-12-16" ]; then echo "fora da data ($hoje)"; exit 1; fi
+
+      - name: Rodar
+        env:
+          SUPABASE_URL_BANCO: ${{ secrets.SUPABASE_URL_BANCO }}
+          SHOPIFY_LOJA: ${{ secrets.SHOPIFY_LOJA }}
+          SHOPIFY_CLIENT_ID: ${{ secrets.SHOPIFY_CLIENT_ID }}
+          SHOPIFY_CLIENT_SECRET: ${{ secrets.SHOPIFY_CLIENT_SECRET }}
+          ACAO: ${{ inputs.acao }}
+        run: |
+          [ "$ACAO" = "status" ] || python campanha/envio_1612.py "$ACAO" | tee resultado.txt
+          python campanha/envio_1612.py status | tee -a resultado.txt
+
+      - name: Avisar no grupo
+        if: always() && inputs.acao == 'retirar'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          RESULTADO: ${{ job.status }}
+          LINK: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          {
+            if [ "$RESULTADO" != "success" ]; then printf "Aviso \"Envio a partir de 16/12\": a retirada deu ERRO, conferir.\nDetalhe: %s\n" "$LINK"
+            else printf "Aviso \"Envio a partir de 16/12\" retirado das descrições.\n"; cat resultado.txt
+              printf "\nAs frases escritas à mão (Relicário Vinho e Bellagio) continuam: tirar pelo admin se for o caso.\n"; fi
+          } > mensagem.txt
+          curl -s -o /dev/null --retry 3 --connect-timeout 10 \
+            "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" --data-urlencode "text@mensagem.txt"
