@@ -163,6 +163,14 @@ language sql security definer as $$
   on conflict (chave) do update set valor = excluded.valor, em = now()
 $$;
 
+-- Pedido com a caixinha "Quero embalagem para presente" marcada no carrinho
+-- (atributo "Para presente: Sim", tema/presente/, 11/12/2026).
+create or replace function avisos.presente(pedido jsonb) returns boolean
+language sql immutable as $$
+  select exists (select 1 from jsonb_array_elements(coalesce(pedido -> 'customAttributes', '[]')) a
+                 where a ->> 'key' = 'Para presente' and a ->> 'value' = 'Sim')
+$$;
+
 -- Cada aviso é enviado e anotado num bloco próprio: se o Telegram falhar no
 -- meio, o que já foi enviado fica anotado e não se repete na próxima volta.
 create or replace function avisos.checar() returns void
@@ -185,6 +193,7 @@ begin
           shippingAddress { city provinceCode phone }
           billingAddress { phone }
           lineItems(first: 20) { nodes { title variantTitle quantity } }
+          customAttributes { key value }
         }
       }
     }$q$, jsonb_build_object('q', 'created_at:>=' || desde));
@@ -214,7 +223,9 @@ begin
                       else coalesce(n ->> 'displayFinancialStatus', '') end
         || case when jsonb_array_length(coalesce(n -> 'discountCodes', '[]')) > 0
                 then ' · Cupom: ' || (select string_agg(x, ', ') from jsonb_array_elements_text(n -> 'discountCodes') x)
-                else '' end;
+                else '' end
+        -- Caixinha "Quero embalagem para presente" do carrinho (tema/presente/, 11/12/2026).
+        || case when avisos.presente(n) then E'\nPARA PRESENTE: mandar a sacolinha' else '' end;
       end if;
     end if;
     begin
@@ -522,7 +533,8 @@ begin
         nodes { name createdAt cancelledAt test
           shippingAddress { name } customer { displayName }
           shippingLines(first: 1) { nodes { title } }
-          lineItems(first: 20) { nodes { sku product { descriptionHtml } } } }
+          lineItems(first: 20) { nodes { sku product { descriptionHtml } } }
+          customAttributes { key value } }
       }
     }$q$, jsonb_build_object('q', 'fulfillment_status:unfulfilled financial_status:paid created_at:>='
                               || to_char(hoje - 90, 'YYYY-MM-DD')));
@@ -531,7 +543,8 @@ begin
       select n ->> 'name' as nome,
              (n ->> 'createdAt')::timestamptz at time zone fuso as quando,
              initcap(lower(coalesce(n -> 'shippingAddress' ->> 'name', n -> 'customer' ->> 'displayName', ''))) as cliente,
-             coalesce(n -> 'shippingLines' -> 'nodes' -> 0 ->> 'title', '') as frete,
+             coalesce(n -> 'shippingLines' -> 'nodes' -> 0 ->> 'title', '')
+               || case when avisos.presente(n) then ' · PARA PRESENTE' else '' end as frete,
              (select coalesce(max(greatest((regexp_match(
                         replace(replace(regexp_replace(li -> 'product' ->> 'descriptionHtml', '<[^>]+>', ' ', 'g'),
                                         '&nbsp;', ' '), chr(160), ' '),

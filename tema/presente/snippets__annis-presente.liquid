@@ -1,0 +1,37 @@
+{%- comment -%}
+  Caixinha "Quero embalagem para presente" no carrinho (Pedro, 11/12/2026).
+  O checkout do plano Basic não aceita campo próprio; a marcação vai como
+  atributo do carrinho ("Para presente: Sim"), aparece no admin em Detalhes
+  adicionais e no aviso de pedido do Telegram. Sacolinha grátis, sem mensagem.
+  Fonte: tema/presente/ no repositório annis-financeiro.
+{%- endcomment -%}
+<label class="annis-presente">
+  <input
+    type="checkbox"
+    form="cart-form"
+    name="attributes[Para presente]"
+    value="Sim"
+    {% if cart.attributes['Para presente'] == 'Sim' %}checked{% endif %}
+    onchange="fetch('{{ routes.cart_update_url }}.js', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({attributes: {'Para presente': this.checked ? 'Sim' : ''}})})"
+  >
+  <span>Quero embalagem para presente</span>
+</label>
+
+{% stylesheet %}
+  .annis-presente {
+    display: flex;
+    align-items: center;
+    gap: var(--gap-xs, 8px);
+    padding-block: var(--padding-sm, 12px);
+    border-block-end: 1px solid var(--color-border);
+    cursor: pointer;
+  }
+  .annis-presente input {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    flex-shrink: 0;
+    accent-color: var(--color-foreground);
+    cursor: pointer;
+  }
+{% endstylesheet %}
