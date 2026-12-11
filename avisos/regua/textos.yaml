@@ -655,11 +655,12 @@ convite_evento:
     titulo: "Pela primeira vez em São Paulo"
     texto:
       - "Oi{virgula_nome}. Vamos levar toda a nossa coleção para você ver e provar de perto."
+  # Lembrete de sexta (11/12), no mesmo modelo do c1. Aprovação própria (aprovado aqui dentro).
   c2:
-    assunto: "É amanhã: a Annis no Mercado do Bem"
-    previa: "Sábado das 12h às 20h e domingo das 10h às 18h, na Galeria Conjunto Zarvos."
-    eyebrow: "É amanhã"
-    titulo: "Te esperamos no Mercado do Bem"
+    aprovado: false
+    assunto: "É amanhã: a Annis em São Paulo"
+    previa: "Toda a coleção no Mercado do Bem, sábado e domingo. Te esperamos."
+    eyebrow: ""
+    titulo: "É amanhã"
     texto:
-      - "Oi{virgula_nome}. Amanhã e domingo a Annis está no Mercado do Bem, na Galeria Conjunto Zarvos, em São Paulo."
-      - "Sábado das 12h às 20h e domingo das 10h às 18h. Passa no estande para ver e provar a coleção de perto."
+      - "Oi{virgula_nome}. Amanhã e domingo estamos no Mercado do Bem com toda a nossa coleção, para você ver e provar de perto. Te esperamos."

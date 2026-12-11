@@ -120,7 +120,10 @@ def enviar(qual: str, simular: bool = False) -> None:
     ini, fim = JANELA[qual]
     if not simular and not (ini <= agora < fim):
         raise SystemExit(f"{qual} fora da janela ({ini:%d/%m %Hh} a {fim:%d/%m %Hh}); nada enviado")
-    if not modelos.textos()["convite_evento"].get("aprovado") and not simular:
+    d = modelos.textos()["convite_evento"]
+    # Cada e-mail tem a sua aprovação quando a versão traz "aprovado" (o c2 tem a dele).
+    ok = d[qual].get("aprovado", d.get("aprovado"))
+    if not ok and not simular:
         DV._telegram(f"Convite do Mercado do Bem ({qual}) não saiu: falta aprovar o texto.")
         raise SystemExit("falta aprovar")
     if not simular:
