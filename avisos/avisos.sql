@@ -559,7 +559,12 @@ begin
                      then quando::date else avisos.somar_dias_uteis(quando::date, 1) end as base
       from p
     )
-    select *, avisos.somar_dias_uteis(base, dias_producao) as prazo from b order by 7, 1
+    -- Envio a partir de 16/12 (campanha/envio_1612.py, 10/12/2026): pedido feito
+    -- depois do aviso no site não posta antes disso. O que já estava atrasado segue.
+    select *, case when quando::date >= date '2026-12-10'
+                   then greatest(avisos.somar_dias_uteis(base, dias_producao), date '2026-12-16')
+                   else avisos.somar_dias_uteis(base, dias_producao) end as prazo
+    from b order by 7, 1
   loop
     if r.prazo < amanha then
       n_atraso := n_atraso + 1;

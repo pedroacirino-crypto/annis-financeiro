@@ -78,6 +78,9 @@ def link_pagina(tipo: str, pedido: str) -> str:
     return f"https://annis.store/pages/{'pix' if tipo == 'pix' else 'sua-opiniao'}?p=backtest-{pedido.lstrip('#')}"
 
 
+PISO_POSTAGEM, AVISO_1612 = dt.date(2026, 12, 16), dt.date(2026, 12, 10)
+
+
 def soma(d, n):
     return _db().execute(text("select avisos.somar_dias_uteis(:d, :n)"), {"d": d, "n": n}).scalar()
 
@@ -242,6 +245,13 @@ def montar_pedido(nome, completo, detalhe, pagarme):
 def _depois_do_pago(o, criado, pago, base, saida, ev, somas, fecho, marco, pix, dp, misto, frete, end, itens):
     b = criado.date()
     prazo, limite5 = (soma(b, 1), soma(b, 2)) if dp == 0 else (soma(b, dp), soma(b, dp))
+    # Envio a partir de 16/12 (campanha/envio_1612.py, 10/12/2026): nada posta
+    # antes disso, e o atraso da pronta entrega conta a partir daí (#1217 saiu
+    # com 14/12). Só pedido feito depois do aviso no site: o que já estava
+    # atrasado segue atrasado. Depois de 16/12 a trava não muda mais nada.
+    if b >= AVISO_1612 and prazo < PISO_POSTAGEM:
+        prazo = PISO_POSTAGEM
+        limite5 = max(limite5, soma(PISO_POSTAGEM, 1) if dp == 0 else PISO_POSTAGEM)
     ev_rastro = []
     prevista, codigo = None, None
     for cd, rr in o["rastro"].items():
