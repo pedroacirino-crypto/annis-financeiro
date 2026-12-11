@@ -657,7 +657,7 @@ convite_evento:
       - "Oi{virgula_nome}. Vamos levar toda a nossa coleção para você ver e provar de perto."
   # Lembrete de sexta (11/12), no mesmo modelo do c1. Aprovação própria (aprovado aqui dentro).
   c2:
-    aprovado: false
+    aprovado: true   # Pedro, 11/12: sai às 19h
     assunto: "É amanhã: a Annis em São Paulo"
     previa: "Toda a coleção no Mercado do Bem, sábado e domingo. Te esperamos."
     eyebrow: ""
