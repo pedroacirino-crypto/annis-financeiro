@@ -549,7 +549,9 @@ begin
                         replace(replace(regexp_replace(li -> 'product' ->> 'descriptionHtml', '<[^>]+>', ' ', 'g'),
                                         '&nbsp;', ' '), chr(160), ' '),
                         'produ[^.]{0,80}?([0-9]+)\s*dias?\s+úteis', 'i'))[1]::int,
-                        (regexp_match(li ->> 'sku', '^ENC([0-9]+)-', 'i'))[1]::int)), 0)
+                        -- Bolsas a pronta entrega desde 13/12/2026: SKU ENC10 sem produção (etiqueta.SKU_PRONTA).
+                        case when li ->> 'sku' !~* '^ENC10-(RELIQUIA|BIJOU|FROUFROU)-'
+                             then (regexp_match(li ->> 'sku', '^ENC([0-9]+)-', 'i'))[1]::int end)), 0)
                 from jsonb_array_elements(n -> 'lineItems' -> 'nodes') li) as dias_producao
       from jsonb_array_elements(d -> 'orders' -> 'nodes') n
       where n ->> 'cancelledAt' is null and not coalesce((n ->> 'test')::boolean, false)

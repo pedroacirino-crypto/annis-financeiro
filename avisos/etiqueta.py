@@ -77,6 +77,10 @@ EMBALAGEM_TESTE = EMBALAGEM
 # dias úteis" na descrição: validade de produção + folga (_validade). A do
 # Bellagio venceu com 14 dias antes de a peça ficar pronta (#1185, 04/12/2026).
 SO_A_MAO = ("loulou",)
+# Bolsas a pronta entrega desde 13/12/2026 (Pedro): o SKU continua ENC10-,
+# igual ao código na Olist, mas não há mais produção. Lido também pela régua
+# (plano.py) e por avisos.status_pedidos.
+SKU_PRONTA = re.compile(r"ENC10-(RELIQUIA|BIJOU|FROUFROU)-", re.I)
 VALIDADE_DIAS = {"bolsa": 30}
 FOLGA_DIAS = 10
 
@@ -193,7 +197,8 @@ def _dias_producao(item) -> int:
     h = ((item.get("product") or {}).get("descriptionHtml") or "")
     t = re.sub(r"<[^>]+>", " ", h).replace("&nbsp;", " ").replace("\xa0", " ")
     m = re.search(r"produ[^.]{0,80}?([0-9]+)\s*dias?\s+úteis", t, re.I)
-    s = re.match(r"ENC([0-9]+)-", item.get("sku") or "", re.I)
+    sku = item.get("sku") or ""
+    s = None if SKU_PRONTA.match(sku) else re.match(r"ENC([0-9]+)-", sku, re.I)
     return max(int(m.group(1)) if m else 0, int(s.group(1)) if s else 0)
 
 
