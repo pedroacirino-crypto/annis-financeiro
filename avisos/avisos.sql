@@ -550,7 +550,9 @@ begin
                                         '&nbsp;', ' '), chr(160), ' '),
                         'produ[^.]{0,80}?([0-9]+)\s*dias?\s+úteis', 'i'))[1]::int,
                         -- Bolsas a pronta entrega desde 13/12/2026: SKU ENC10 sem produção (etiqueta.SKU_PRONTA).
+                        -- Só para pedido a partir de 10/12; o de antes segue com o prazo de produção (#1207).
                         case when li ->> 'sku' !~* '^ENC10-(RELIQUIA|BIJOU|FROUFROU)-'
+                                  or (n ->> 'createdAt')::timestamptz at time zone 'America/Sao_Paulo' < date '2026-12-10'
                              then (regexp_match(li ->> 'sku', '^ENC([0-9]+)-', 'i'))[1]::int end)), 0)
                 from jsonb_array_elements(n -> 'lineItems' -> 'nodes') li) as dias_producao
       from jsonb_array_elements(d -> 'orders' -> 'nodes') n

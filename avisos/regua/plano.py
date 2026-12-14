@@ -117,7 +117,7 @@ def material(t):
     return "linho" if "linho" in t else ("jacquard" if "jacquard" in t else ("veludo" if "veludo" in t else ""))
 
 
-def dias_producao(li):
+def dias_producao(li, criado=None):
     h = (li.get("product") or {}).get("descriptionHtml") or ""
     t = re.sub(r"<[^>]+>", " ", h).replace("&nbsp;", " ").replace("\xa0", " ")
     m = re.search(r"produ[^.]{0,80}?([0-9]+)\s*dias?\s+úteis", t, re.I)
@@ -125,7 +125,8 @@ def dias_producao(li):
     # descrição, que vale para o produto inteiro, e vem do SKU (ENC8-...), o
     # mesmo prefixo que a Frenet usa no checkout.
     sku = li.get("sku") or ""
-    s = None if etiqueta.SKU_PRONTA.match(sku) else re.match(r"ENC([0-9]+)-", sku, re.I)
+    pronta = etiqueta.SKU_PRONTA.match(sku) and (criado is None or criado.date() >= etiqueta.BOLSAS_PRONTAS_DESDE)
+    s = None if pronta else re.match(r"ENC([0-9]+)-", sku, re.I)
     return max(int(m.group(1)) if m else 0, int(s.group(1)) if s else 0)
 
 
@@ -176,7 +177,7 @@ def montar_pedido(nome, completo, detalhe, pagarme):
         img = (li.get("image") or {}).get("url") or ((li.get("product") or {}).get("featuredImage") or {}).get("url") or ""
         if img:
             img += ("&" if "?" in img else "?") + "width=300&height=450&crop=center"
-        dp = dias_producao(lc)
+        dp = dias_producao(lc, local(o["createdAt"]))
         var = " · ".join(x for x in [li.get("variantTitle") or "", "sob encomenda" if dp else "", f"{li['quantity']} un."] if x)
         itens.append({"img": img, "nome": li["title"].replace(" — ", " - "), "variante": var,
                       "preco": brl(li["originalTotalSet"]["shopMoney"]["amount"]), "material": material(li["title"]), "dp": dp,

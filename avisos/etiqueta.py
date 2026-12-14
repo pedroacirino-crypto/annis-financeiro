@@ -78,9 +78,12 @@ EMBALAGEM_TESTE = EMBALAGEM
 # Bellagio venceu com 14 dias antes de a peça ficar pronta (#1185, 04/12/2026).
 SO_A_MAO = ("loulou",)
 # Bolsas a pronta entrega desde 13/12/2026 (Pedro): o SKU continua ENC10-,
-# igual ao código na Olist, mas não há mais produção. Lido também pela régua
-# (plano.py) e por avisos.status_pedidos.
+# igual ao código na Olist, mas não há mais produção. Vale para pedido feito a
+# partir de 10/12 (início da trava de 16/12); o de antes segue com o prazo de
+# produção prometido (#1207 virou "atrasado" e recebeu o e-mail de atraso, 13/12).
+# Lido também pela régua (plano.py) e por avisos.status_pedidos.
 SKU_PRONTA = re.compile(r"ENC10-(RELIQUIA|BIJOU|FROUFROU)-", re.I)
+BOLSAS_PRONTAS_DESDE = dt.date(2026, 12, 10)
 VALIDADE_DIAS = {"bolsa": 30}
 FOLGA_DIAS = 10
 
