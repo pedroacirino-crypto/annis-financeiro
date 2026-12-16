@@ -553,7 +553,14 @@ begin
                         -- Só para pedido a partir de 10/12; o de antes segue com o prazo de produção (#1207).
                         case when li ->> 'sku' !~* '^ENC10-(RELIQUIA|BIJOU|FROUFROU)-'
                                   or (n ->> 'createdAt')::timestamptz at time zone 'America/Sao_Paulo' < date '2026-12-10'
-                             then (regexp_match(li ->> 'sku', '^ENC([0-9]+)-', 'i'))[1]::int end)), 0)
+                             then (regexp_match(li ->> 'sku', '^ENC([0-9]+)-', 'i'))[1]::int end,
+                        -- Bijou com data fixa (etiqueta.DATA_FIXA): comprada desde 16/12/2026, posta em 21/01/2027.
+                        case when li ->> 'sku' ~* '^ENC10-BIJOU-'
+                                  and (n ->> 'createdAt')::timestamptz at time zone 'America/Sao_Paulo' >= date '2026-12-16'
+                             then (select count(*)::int
+                                   from generate_series(((n ->> 'createdAt')::timestamptz at time zone 'America/Sao_Paulo')::date + 1,
+                                                        date '2027-01-21', interval '1 day') x
+                                   where avisos.dia_util(x::date)) end)), 0)
                 from jsonb_array_elements(n -> 'lineItems' -> 'nodes') li) as dias_producao
       from jsonb_array_elements(d -> 'orders' -> 'nodes') n
       where n ->> 'cancelledAt' is null and not coalesce((n ->> 'test')::boolean, false)

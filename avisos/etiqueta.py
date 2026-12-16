@@ -84,6 +84,11 @@ SO_A_MAO = ("loulou",)
 # Lido também pela régua (plano.py) e por avisos.status_pedidos.
 SKU_PRONTA = re.compile(r"ENC10-(RELIQUIA|BIJOU|FROUFROU)-", re.I)
 BOLSAS_PRONTAS_DESDE = dt.date(2026, 12, 10)
+# Sob encomenda com data fixa de postagem (Pedro, 16/12/2026): Bijou comprada a
+# partir de 16/12 posta em 21/01/2027. (SKU, compra desde, postar em). Os dias de
+# produção viram os dias úteis entre a compra e a data. Também em plano.py e em
+# avisos.status_pedidos; no checkout são as regras "Bijou 21/01" da Frenet.
+DATA_FIXA = [(re.compile(r"ENC10-BIJOU-", re.I), dt.date(2026, 12, 16), dt.date(2027, 1, 21))]
 VALIDADE_DIAS = {"bolsa": 30}
 FOLGA_DIAS = 10
 
@@ -213,6 +218,10 @@ def _validade(itens) -> dict:
     producao = max([_dias_producao(i) for i in itens], default=0)
     if producao:
         dias = max(dias, math.ceil(producao * 7 / 5) + FOLGA_DIAS)
+    hoje = dt.date.today()
+    for sku, desde, postar in DATA_FIXA:
+        if desde <= hoje < postar and any(sku.match(i.get("sku") or "") for i in itens):
+            dias = max(dias, (postar - hoje).days + FOLGA_DIAS)
     if not dias:
         return {}  # padrão dos Correios: criação + 14 dias
     return {"prazoPostagem": (dt.date.today() + dt.timedelta(days=dias)).strftime("%d/%m/%Y")}
