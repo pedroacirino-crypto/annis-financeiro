@@ -82,8 +82,18 @@ SO_A_MAO = ("loulou",)
 # partir de 10/12 (início da trava de 16/12); o de antes segue com o prazo de
 # produção prometido (#1207 virou "atrasado" e recebeu o e-mail de atraso, 13/12).
 # Lido também pela régua (plano.py) e por avisos.status_pedidos.
-SKU_PRONTA = re.compile(r"ENC10-(RELIQUIA|BIJOU|FROUFROU)-", re.I)
+# Relicário Vinho PP e P (ENC8-) em estoque desde 19/12/2026 (Pedro): pronta
+# entrega para compra a partir de 19/12; o #1214 (09/12) segue com a produção.
+SKU_PRONTA = re.compile(r"ENC10-(RELIQUIA|BIJOU|FROUFROU)-|ENC8-RELICARIO-VINHO-", re.I)
 BOLSAS_PRONTAS_DESDE = dt.date(2026, 12, 10)
+PRONTAS_DESDE = [(re.compile(r"ENC10-(RELIQUIA|BIJOU|FROUFROU)-", re.I), BOLSAS_PRONTAS_DESDE),
+                 (re.compile(r"ENC8-RELICARIO-VINHO-", re.I), dt.date(2026, 12, 19))]
+
+
+def sku_pronto(sku: str, compra: dt.date = None) -> bool:
+    """SKU ENC que deixou de ter produção, para compra a partir da data de cada um."""
+    compra = compra or dt.date.today()
+    return any(p.match(sku or "") and compra >= d for p, d in PRONTAS_DESDE)
 # Sob encomenda com data fixa de postagem (Pedro, 16/12/2026): Bijou comprada a
 # partir de 16/12 posta em 21/01/2027. (SKU, compra desde, postar em). Os dias de
 # produção viram os dias úteis entre a compra e a data. Também em plano.py e em
@@ -206,7 +216,7 @@ def _dias_producao(item) -> int:
     t = re.sub(r"<[^>]+>", " ", h).replace("&nbsp;", " ").replace("\xa0", " ")
     m = re.search(r"produ[^.]{0,80}?([0-9]+)\s*dias?\s+úteis", t, re.I)
     sku = item.get("sku") or ""
-    s = None if SKU_PRONTA.match(sku) else re.match(r"ENC([0-9]+)-", sku, re.I)
+    s = None if sku_pronto(sku) else re.match(r"ENC([0-9]+)-", sku, re.I)
     return max(int(m.group(1)) if m else 0, int(s.group(1)) if s else 0)
 
 

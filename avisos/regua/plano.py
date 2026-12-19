@@ -129,7 +129,7 @@ def dias_producao(li, criado=None):
         if criado and padrao.match(sku) and desde <= criado.date() < postar:
             return _db().execute(text("select count(*) from generate_series(cast(:a as date) + 1, cast(:b as date), '1 day') x "
                                       "where avisos.dia_util(x::date)"), {"a": criado.date(), "b": postar}).scalar()
-    pronta = etiqueta.SKU_PRONTA.match(sku) and (criado is None or criado.date() >= etiqueta.BOLSAS_PRONTAS_DESDE)
+    pronta = etiqueta.sku_pronto(sku, criado.date()) if criado else etiqueta.SKU_PRONTA.match(sku)
     s = None if pronta else re.match(r"ENC([0-9]+)-", sku, re.I)
     return max(int(m.group(1)) if m else 0, int(s.group(1)) if s else 0)
 

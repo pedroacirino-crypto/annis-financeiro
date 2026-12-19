@@ -551,8 +551,11 @@ begin
                         'produ[^.]{0,80}?([0-9]+)\s*dias?\s+úteis', 'i'))[1]::int,
                         -- Bolsas a pronta entrega desde 13/12/2026: SKU ENC10 sem produção (etiqueta.SKU_PRONTA).
                         -- Só para pedido a partir de 10/12; o de antes segue com o prazo de produção (#1207).
-                        case when li ->> 'sku' !~* '^ENC10-(RELIQUIA|BIJOU|FROUFROU)-'
-                                  or (n ->> 'createdAt')::timestamptz at time zone 'America/Sao_Paulo' < date '2026-12-10'
+                        -- Relicário Vinho PP e P (ENC8) em estoque desde 19/12 (etiqueta.PRONTAS_DESDE); o #1214 segue.
+                        case when (li ->> 'sku' !~* '^ENC10-(RELIQUIA|BIJOU|FROUFROU)-'
+                                   or (n ->> 'createdAt')::timestamptz at time zone 'America/Sao_Paulo' < date '2026-12-10')
+                              and (li ->> 'sku' !~* '^ENC8-RELICARIO-VINHO-'
+                                   or (n ->> 'createdAt')::timestamptz at time zone 'America/Sao_Paulo' < date '2026-12-19')
                              then (regexp_match(li ->> 'sku', '^ENC([0-9]+)-', 'i'))[1]::int end,
                         -- Bijou com data fixa (etiqueta.DATA_FIXA): comprada desde 16/12/2026, posta em 21/01/2027.
                         case when li ->> 'sku' ~* '^ENC10-BIJOU-'
