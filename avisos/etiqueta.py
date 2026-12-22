@@ -84,10 +84,11 @@ SO_A_MAO = ("loulou",)
 # Lido também pela régua (plano.py) e por avisos.status_pedidos.
 # Relicário Vinho PP e P (ENC8-) em estoque desde 19/12/2026 (Pedro): pronta
 # entrega para compra a partir de 19/12; o #1214 (09/12) segue com a produção.
+# Froufrou voltou a ser sob encomenda, 10 dias úteis (Pedro, 22/12/2026).
 # Bellagio (ENC13-) em estoque: pronta entrega para compra a partir de 22/12/2026 (Pedro).
-SKU_PRONTA = re.compile(r"ENC10-(RELIQUIA|BIJOU|FROUFROU)-|ENC8-RELICARIO-VINHO-|ENC13-BELLAGIO-", re.I)
+SKU_PRONTA = re.compile(r"ENC10-(RELIQUIA|BIJOU)-|ENC8-RELICARIO-VINHO-|ENC13-BELLAGIO-", re.I)
 BOLSAS_PRONTAS_DESDE = dt.date(2026, 12, 10)
-PRONTAS_DESDE = [(re.compile(r"ENC10-(RELIQUIA|BIJOU|FROUFROU)-", re.I), BOLSAS_PRONTAS_DESDE),
+PRONTAS_DESDE = [(re.compile(r"ENC10-(RELIQUIA|BIJOU)-", re.I), BOLSAS_PRONTAS_DESDE),
                  (re.compile(r"ENC8-RELICARIO-VINHO-", re.I), dt.date(2026, 12, 19)),
                  (re.compile(r"ENC13-BELLAGIO-", re.I), dt.date(2026, 12, 22))]
 

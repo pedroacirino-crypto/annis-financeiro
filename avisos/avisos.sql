@@ -552,7 +552,7 @@ begin
                         -- Bolsas a pronta entrega desde 13/12/2026: SKU ENC10 sem produção (etiqueta.SKU_PRONTA).
                         -- Só para pedido a partir de 10/12; o de antes segue com o prazo de produção (#1207).
                         -- Relicário Vinho PP e P (ENC8) em estoque desde 19/12 (etiqueta.PRONTAS_DESDE); o #1214 segue.
-                        case when (li ->> 'sku' !~* '^ENC10-(RELIQUIA|BIJOU|FROUFROU)-'
+                        case when (li ->> 'sku' !~* '^ENC10-(RELIQUIA|BIJOU)-'
                                    or (n ->> 'createdAt')::timestamptz at time zone 'America/Sao_Paulo' < date '2026-12-10')
                               and (li ->> 'sku' !~* '^ENC8-RELICARIO-VINHO-'
                                    or (n ->> 'createdAt')::timestamptz at time zone 'America/Sao_Paulo' < date '2026-12-19')
