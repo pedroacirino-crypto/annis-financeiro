@@ -556,6 +556,9 @@ begin
                                    or (n ->> 'createdAt')::timestamptz at time zone 'America/Sao_Paulo' < date '2026-12-10')
                               and (li ->> 'sku' !~* '^ENC8-RELICARIO-VINHO-'
                                    or (n ->> 'createdAt')::timestamptz at time zone 'America/Sao_Paulo' < date '2026-12-19')
+                              -- Bellagio (ENC13) em estoque desde 22/12.
+                              and (li ->> 'sku' !~* '^ENC13-BELLAGIO-'
+                                   or (n ->> 'createdAt')::timestamptz at time zone 'America/Sao_Paulo' < date '2026-12-22')
                              then (regexp_match(li ->> 'sku', '^ENC([0-9]+)-', 'i'))[1]::int end,
                         -- Bijou com data fixa (etiqueta.DATA_FIXA): comprada desde 16/12/2026, posta em 21/01/2027.
                         case when li ->> 'sku' ~* '^ENC10-BIJOU-'

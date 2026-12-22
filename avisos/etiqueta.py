@@ -84,10 +84,12 @@ SO_A_MAO = ("loulou",)
 # Lido também pela régua (plano.py) e por avisos.status_pedidos.
 # Relicário Vinho PP e P (ENC8-) em estoque desde 19/12/2026 (Pedro): pronta
 # entrega para compra a partir de 19/12; o #1214 (09/12) segue com a produção.
-SKU_PRONTA = re.compile(r"ENC10-(RELIQUIA|BIJOU|FROUFROU)-|ENC8-RELICARIO-VINHO-", re.I)
+# Bellagio (ENC13-) em estoque: pronta entrega para compra a partir de 22/12/2026 (Pedro).
+SKU_PRONTA = re.compile(r"ENC10-(RELIQUIA|BIJOU|FROUFROU)-|ENC8-RELICARIO-VINHO-|ENC13-BELLAGIO-", re.I)
 BOLSAS_PRONTAS_DESDE = dt.date(2026, 12, 10)
 PRONTAS_DESDE = [(re.compile(r"ENC10-(RELIQUIA|BIJOU|FROUFROU)-", re.I), BOLSAS_PRONTAS_DESDE),
-                 (re.compile(r"ENC8-RELICARIO-VINHO-", re.I), dt.date(2026, 12, 19))]
+                 (re.compile(r"ENC8-RELICARIO-VINHO-", re.I), dt.date(2026, 12, 19)),
+                 (re.compile(r"ENC13-BELLAGIO-", re.I), dt.date(2026, 12, 22))]
 
 
 def sku_pronto(sku: str, compra: dt.date = None) -> bool:
