@@ -84,11 +84,11 @@ SO_A_MAO = ("loulou",)
 # Lido também pela régua (plano.py) e por avisos.status_pedidos.
 # Relicário Vinho PP e P (ENC8-) em estoque desde 19/12/2026 (Pedro): pronta
 # entrega para compra a partir de 19/12; o #1214 (09/12) segue com a produção.
-# Froufrou voltou a ser sob encomenda, 10 dias úteis (Pedro, 22/12/2026).
+# Bijou e Froufrou voltaram a ser sob encomenda, 10 dias úteis (Pedro, 22/12/2026).
 # Bellagio (ENC13-) em estoque: pronta entrega para compra a partir de 22/12/2026 (Pedro).
-SKU_PRONTA = re.compile(r"ENC10-(RELIQUIA|BIJOU)-|ENC8-RELICARIO-VINHO-|ENC13-BELLAGIO-", re.I)
+SKU_PRONTA = re.compile(r"ENC10-RELIQUIA-|ENC8-RELICARIO-VINHO-|ENC13-BELLAGIO-", re.I)
 BOLSAS_PRONTAS_DESDE = dt.date(2026, 12, 10)
-PRONTAS_DESDE = [(re.compile(r"ENC10-(RELIQUIA|BIJOU)-", re.I), BOLSAS_PRONTAS_DESDE),
+PRONTAS_DESDE = [(re.compile(r"ENC10-RELIQUIA-", re.I), BOLSAS_PRONTAS_DESDE),
                  (re.compile(r"ENC8-RELICARIO-VINHO-", re.I), dt.date(2026, 12, 19)),
                  (re.compile(r"ENC13-BELLAGIO-", re.I), dt.date(2026, 12, 22))]
 
@@ -97,11 +97,11 @@ def sku_pronto(sku: str, compra: dt.date = None) -> bool:
     """SKU ENC que deixou de ter produção, para compra a partir da data de cada um."""
     compra = compra or dt.date.today()
     return any(p.match(sku or "") and compra >= d for p, d in PRONTAS_DESDE)
-# Sob encomenda com data fixa de postagem (Pedro, 16/12/2026): Bijou comprada a
-# partir de 16/12 posta em 21/01/2027. (SKU, compra desde, postar em). Os dias de
-# produção viram os dias úteis entre a compra e a data. Também em plano.py e em
-# avisos.status_pedidos; no checkout são as regras "Bijou 21/01" da Frenet.
-DATA_FIXA = [(re.compile(r"ENC10-BIJOU-", re.I), dt.date(2026, 12, 16), dt.date(2027, 1, 21))]
+# Sob encomenda com data fixa de postagem: (regex do SKU, compra desde, postar
+# em). Os dias de produção viram os dias úteis entre a compra e a data. Lido
+# também por plano.py. Valeu para a Bijou de 16 a 22/12/2026 (postagem 21/01),
+# sem nenhum pedido no período; vazio hoje.
+DATA_FIXA = []
 VALIDADE_DIAS = {"bolsa": 30}
 FOLGA_DIAS = 10
 
