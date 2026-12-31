@@ -545,7 +545,16 @@ begin
              initcap(lower(coalesce(n -> 'shippingAddress' ->> 'name', n -> 'customer' ->> 'displayName', ''))) as cliente,
              coalesce(n -> 'shippingLines' -> 'nodes' -> 0 ->> 'title', '')
                || case when avisos.presente(n) then ' · PARA PRESENTE' else '' end as frete,
-             (select coalesce(max(greatest((regexp_match(
+             -- Data fixa (etiqueta.DATA_FIXA): compra de 30/12 a 11/01, Bijou e Froufrou
+             -- postam em 18/01 e Loulou em 20/01, no lugar dos dias de produção.
+             (select coalesce(max(case when li ->> 'sku' ~* '^(ENC10-(BIJOU|FROUFROU)|ENC15-LOULOU)-'
+                       and ((n ->> 'createdAt')::timestamptz at time zone fuso)::date between date '2026-12-30' and date '2027-01-11'
+                  then (select count(*)::int
+                        from generate_series(((n ->> 'createdAt')::timestamptz at time zone fuso)::date + 1,
+                                             case when li ->> 'sku' ~* '^ENC15-' then date '2027-01-20' else date '2027-01-18' end,
+                                             interval '1 day') x
+                        where avisos.dia_util(x::date))
+                  else greatest((regexp_match(
                         replace(replace(regexp_replace(li -> 'product' ->> 'descriptionHtml', '<[^>]+>', ' ', 'g'),
                                         '&nbsp;', ' '), chr(160), ' '),
                         'produ[^.]{0,80}?([0-9]+)\s*dias?\s+úteis', 'i'))[1]::int,
@@ -559,7 +568,7 @@ begin
                               -- Bellagio (ENC13) em estoque desde 22/12.
                               and (li ->> 'sku' !~* '^ENC13-BELLAGIO-'
                                    or (n ->> 'createdAt')::timestamptz at time zone 'America/Sao_Paulo' < date '2026-12-22')
-                             then (regexp_match(li ->> 'sku', '^ENC([0-9]+)-', 'i'))[1]::int end)), 0)
+                             then (regexp_match(li ->> 'sku', '^ENC([0-9]+)-', 'i'))[1]::int end) end), 0)
                 from jsonb_array_elements(n -> 'lineItems' -> 'nodes') li) as dias_producao
       from jsonb_array_elements(d -> 'orders' -> 'nodes') n
       where n ->> 'cancelledAt' is null and not coalesce((n ->> 'test')::boolean, false)

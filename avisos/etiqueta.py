@@ -97,11 +97,13 @@ def sku_pronto(sku: str, compra: dt.date = None) -> bool:
     """SKU ENC que deixou de ter produção, para compra a partir da data de cada um."""
     compra = compra or dt.date.today()
     return any(p.match(sku or "") and compra >= d for p, d in PRONTAS_DESDE)
-# Sob encomenda com data fixa de postagem: (regex do SKU, compra desde, postar
-# em). Os dias de produção viram os dias úteis entre a compra e a data. Lido
-# também por plano.py. Valeu para a Bijou de 16 a 22/12/2026 (postagem 21/01),
-# sem nenhum pedido no período; vazio hoje.
-DATA_FIXA = []
+# Sob encomenda com data fixa de postagem: (regex do SKU, compra desde, compra
+# até, postar em). Os dias de produção viram os dias úteis entre a compra e a
+# data, mesmo que a descrição diga outro prazo. Lido também por plano.py e
+# espelhado em avisos.status_pedidos. Pedro, 30/12/2026: compra até 11/01, bolsas
+# em 18/01 e Loulou em 20/01; de 12/01 em diante voltam os 10 e 15 dias úteis.
+DATA_FIXA = [(re.compile(r"ENC10-(BIJOU|FROUFROU)-", re.I), dt.date(2026, 12, 30), dt.date(2027, 1, 11), dt.date(2027, 1, 18)),
+             (re.compile(r"ENC15-LOULOU-", re.I), dt.date(2026, 12, 30), dt.date(2027, 1, 11), dt.date(2027, 1, 20))]
 # Trava de envio: (compra desde, nada posta antes de). Lida também pela régua
 # (plano.py) e espelhada em avisos.status_pedidos; no checkout são as regras
 # "Envio 12/01 ..." da Frenet. A de 12/01/2027 é pedido do Pedro, 30/12/2026.
@@ -244,8 +246,8 @@ def _validade(itens) -> dict:
     if producao:
         dias = max(dias, math.ceil(producao * 7 / 5) + FOLGA_DIAS)
     hoje = dt.date.today()
-    for sku, desde, postar in DATA_FIXA:
-        if desde <= hoje < postar and any(sku.match(i.get("sku") or "") for i in itens):
+    for sku, desde, ate, postar in DATA_FIXA:
+        if desde <= hoje <= ate and any(sku.match(i.get("sku") or "") for i in itens):
             dias = max(dias, (postar - hoje).days + FOLGA_DIAS)
     # Etiqueta criada durante a trava: os 14 dias padrão venceriam em cima do envio.
     piso = piso_postagem(hoje)
