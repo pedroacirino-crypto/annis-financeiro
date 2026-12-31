@@ -584,7 +584,10 @@ begin
     )
     -- Envio a partir de 16/12 (campanha/envio_1612.py, 10/12/2026): pedido feito
     -- depois do aviso no site não posta antes disso. O que já estava atrasado segue.
-    select *, case when quando::date >= date '2026-12-10'
+    -- Envio a partir de 12/01/2027 para compra desde 30/12 (etiqueta.TRAVAS_ENVIO).
+    select *, case when quando::date >= date '2026-12-30'
+                   then greatest(avisos.somar_dias_uteis(base, dias_producao), date '2027-01-12')
+                   when quando::date >= date '2026-12-10'
                    then greatest(avisos.somar_dias_uteis(base, dias_producao), date '2026-12-16')
                    else avisos.somar_dias_uteis(base, dias_producao) end as prazo
     from b order by 7, 1

@@ -102,6 +102,18 @@ def sku_pronto(sku: str, compra: dt.date = None) -> bool:
 # também por plano.py. Valeu para a Bijou de 16 a 22/12/2026 (postagem 21/01),
 # sem nenhum pedido no período; vazio hoje.
 DATA_FIXA = []
+# Trava de envio: (compra desde, nada posta antes de). Lida também pela régua
+# (plano.py) e espelhada em avisos.status_pedidos; no checkout são as regras
+# "Envio 12/01 ..." da Frenet. A de 12/01/2027 é pedido do Pedro, 30/12/2026.
+TRAVAS_ENVIO = [(dt.date(2026, 12, 10), dt.date(2026, 12, 16)),
+                (dt.date(2026, 12, 30), dt.date(2027, 1, 12))]
+
+
+def piso_postagem(compra: dt.date):
+    """Data antes da qual um pedido feito em `compra` não posta, ou None."""
+    return max((piso for desde, piso in TRAVAS_ENVIO if desde <= compra < piso), default=None)
+
+
 VALIDADE_DIAS = {"bolsa": 30}
 FOLGA_DIAS = 10
 
@@ -235,6 +247,10 @@ def _validade(itens) -> dict:
     for sku, desde, postar in DATA_FIXA:
         if desde <= hoje < postar and any(sku.match(i.get("sku") or "") for i in itens):
             dias = max(dias, (postar - hoje).days + FOLGA_DIAS)
+    # Etiqueta criada durante a trava: os 14 dias padrão venceriam em cima do envio.
+    piso = piso_postagem(hoje)
+    if piso:
+        dias = max(dias, 14, (piso - hoje).days + FOLGA_DIAS)
     if not dias:
         return {}  # padrão dos Correios: criação + 14 dias
     return {"prazoPostagem": (dt.date.today() + dt.timedelta(days=dias)).strftime("%d/%m/%Y")}
